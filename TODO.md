@@ -364,6 +364,18 @@ _(rien en cours)_
 
 ### Nouvelles catégories de solutions (en cours)
 
+#### Logiciels « frontières » : une seule fiche dans plusieurs catégories (posé le 2026-11-26)
+- **Contexte** : de plus en plus de logiciels sont à cheval entre deux catégories (Wysor : IA Scribes + IA Documentaires). **Solution d'attente en place** : fiche dupliquée par `scripts/dupliquer-solution.ts` (`wysor` dans IA Scribes, `wysor-documentaire` dans IA Documentaires, CHANGELOG du 26/11). Inconvénients : avis et notes séparés, double saisie à chaque modification, deux pages au même titre pour Google.
+- **Constat technique** : les 5 grandes notes (interface, fonctionnalités, fiabilité, éditeur, qualité-prix) sont **communes à toutes les catégories** ; seules les questions de détail diffèrent (22 `scribe_…`, 18 `docai_…`), chacune rattachée à une grande note. Leurs clés ne se mélangent pas → les réponses aux deux questionnaires peuvent tenir dans **une seule évaluation** (contrainte « une évaluation par médecin et par logiciel » conservée) ; les résultats par critère coexistent déjà (critères propres à chaque catégorie).
+- **Option recommandée — fiche « à plusieurs usages »** : une fiche, une catégorie principale (son adresse ; l'autre adresse redirige), visible aussi dans la liste de l'autre catégorie ; à l'évaluation, le médecin coche ses usages (scribe / documentaire / les deux) et ne reçoit que les parties correspondantes ; 5 grandes notes calculées sur tout ce qui est répondu ; sur la fiche, détail en blocs par usage (« Volet scribe (12 avis) », « Volet documentaire (4 avis) »).
+- **Écartées** : catégorie secondaire en simple vitrine (évaluée avec le seul questionnaire principal → on perd le détail du 2ᵉ usage) ; copies reliées par un lien « Aussi référencé dans… » (avis toujours coupés en deux, double saisie).
+- **Ampleur** : migration SQL (table de liaison fiche ↔ catégories, lancée par David) + une douzaine de fichiers (listes, recherche, plan du site, filtres/étiquettes, questionnaire, affichage de la fiche, admin). Vrai chantier.
+- **À décider (David) avant un plan détaillé** :
+  1. dans la liste de la catégorie secondaire, note de tous les avis ou seulement des avis portant sur cet usage ?
+  2. deux catégories au plus par fiche, ou sans limite ?
+  3. quand ? Fusionner les deux fiches Wysor est trivial tant qu'elles n'ont aucun avis ; plus on attend, plus il y aura d'avis à fusionner.
+- **D'ici là** : un autre logiciel frontière → copie par le script (`--source <slug> --categorie <slug> --slug <nouveau>`, dry-run puis `--execute`). Sur `wysor-documentaire`, étiquettes à compléter dans l'admin si souhaité (Freemium, moteurs LLM…).
+
 #### Affichage des prix — plomberie livrée, remplissage en cours
 - **Plomberie livrée 2026-06-04** : helpers `src/lib/prix.ts`, table `app_settings` + toggle `/admin/parametres` (OFF par défaut), bloc Tarification fiche solution, indicateur €/€€/€€€/€€€€ + tri, colonne « Prix » + filtre admin, aperçu éditeur.
 - **En cours** : remplissage des prix par les éditeurs — **mails envoyés**. 24 solutions ont déjà un vrai prix au 2026-06-20 (scraping abandonné : sources tierces contradictoires/périmées).
