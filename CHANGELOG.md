@@ -5,7 +5,10 @@
 
 ---
 
-## [2026-11-26] — Correctifs de sécurité et email redemandé après un avis (sur `dev`, attend le SQL)
+## [2026-11-26] — Correctifs de sécurité et email redemandé après un avis (en production le 27/11)
+
+**Mise en production (27/11, feu vert de David)** : fusion `dev` → `main` sans copie de travail (`9d4364e`, arbre identique à `dev`), Vercel « Production » `success`. Rejoué sur `www.100000medecins.org` : encart email (affichage, enregistrement, `email_non_verifie`, mesure, encart masqué ensuite), profil forgé sur un compte avec RPPS (rien d'écrit hors formulaire, nom intact), étape email de l'avis anonyme avec Turnstile chargé ; comptes de test supprimés, aucune ligne restante. Test d'envoi SendGrid depuis Admin → Emails fait par David : fonctionne.
+
 
 Décisions de David du 26/11 : faire tous les correctifs de sécurité en attente ; redemander l'email après le dépôt d'un avis ; ne pas bloquer le contrôle CSRF PSC (sujet clos) ; sitemap clos ; projet Firebase à supprimer par David (copie complète déjà sur le NAS).
 
