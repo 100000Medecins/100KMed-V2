@@ -1443,14 +1443,19 @@ export async function updateArticleImageCouverture(id: string, imageUrl: string 
 export async function publishArticle(id: string) {
   await assertAdminOuContenu()
   const supabase = createServiceRoleClient()
-  const { error } = await supabase
+  const { data: article, error } = await supabase
     .from('articles')
     .update({ statut: 'publié', date_publication: new Date().toISOString() })
     .eq('id', id)
+    .select('slug')
+    .single()
   if (error) return { error: error.message }
   revalidatePath('/admin/blog')
   revalidatePath('/blog')
-  revalidatePath(`/blog/${id}`)
+  // L'adresse publique est /blog/<slug>, pas /blog/<id> (avant le 26/11 : page de
+  // l'article et aperçu de l'accueil en retard jusqu'à 1 h).
+  if (article?.slug) revalidatePath(`/blog/${article.slug}`)
+  revalidatePath('/') // aperçu blog de l'accueil
   return { success: true }
 }
 
