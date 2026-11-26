@@ -5,6 +5,17 @@
 
 ---
 
+## [2026-11-26] — Wysor dupliqué dans IA Documentaires (logiciel « frontière »)
+
+Demande de David : Wysor, saisi dans IA Scribes, est aussi une IA documentaire. En attendant qu'une fiche puisse appartenir à deux catégories (réflexion en cours), copie de la fiche.
+
+- Script générique [dupliquer-solution.ts](scripts/dupliquer-solution.ts) (`--source <slug> --categorie <slug> --slug <nouveau>`, dry-run par défaut, `--execute`, backup, relecture, relançable) : copie la ligne `solutions` (nouveau slug, catégorie cible), les étiquettes de même libellé dans la catégorie cible, galerie, vidéos, communautés approuvées, solutions liées. Pas les avis, notes, favoris, critères actifs, revendication éditeur.
+- Exécuté : fiche `wysor-documentaire` (`1aad5145-…`) dans IA Documentaires ; backup `backups/dupliquer-solution-wysor-2026-11-26T13-56-18-222Z.json`. Étiquettes reprises : RGPD, HDS, Serveurs UE ; **sans équivalent** (à cocher dans l'admin si besoin) : « Essai gratuit », « Non (copier/coller) ». Relance : « Rien à faire ».
+- Vérifié : description, avis rédactionnel, logo, site, éditeur identiques (requête indépendante) ; en production `/solutions/ia-documentaires/wysor-documentaire` → `200`, présente dans la liste IA Documentaires. L'évaluation de la copie passe par le questionnaire IA documentaires (catégorie prise dans l'adresse de `/solution/noter`).
+- Limites connues : deux pages au même `<title>` (« Les avis de vos confrères sur Wysor ») ; avis et notes séparés entre les deux fiches ; toute modification est à faire deux fois.
+
+---
+
 ## [2026-11-19] — Recherche rapide pilotable au clavier (en production)
 
 Remontée d'utilisateurs : impossible de parcourir les résultats de la recherche (loupe du menu) avec les flèches.
