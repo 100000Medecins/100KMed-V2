@@ -5,6 +5,76 @@ Les items sont organisés par date (du plus récent au plus ancien).
 
 ---
 
+**2026-11-26 — archivage**
+- [OK] 2026-11-26 : Vidéo native sur les réseaux — en production depuis le 2026-10-12 ; reste l'essai d'un post programmé (posé le 2026-10-08) (En cours)
+  - **essai d'un post vidéo programmé depuis la production, panneau ouvert avec l'accès de la community manager et tutoriel relu : fait par David (confirmé le 26/11)**
+  - **Fait (CHANGELOG du 10/10)** : Supabase Pro, bucket privé `videos-reseaux`, table `videos_fichiers`, colonne `posts_reseaux.media`, dépôt des deux fichiers dans le panneau « Publier sur les réseaux » d'une vidéo, choix image / vidéo par post, envoi de `media` et `video_url` à Make, effacement automatique des fichiers. **En production depuis le 12/10** (`c1308f1`, code vidéo seul reporté sur `main`).
+  - **Décisions de David (10/10)** :
+  - **Aucun fichier ne passe par Make** (pas de formule Make payante : Free limite un fichier à 5 Mo, Core à 100 Mo, et les vidéos font 2-3 min, soit ~100-200 Mo).
+  - **Instagram** : Reel avec le fichier **vertical** ; **Facebook** : vidéo avec le fichier **horizontal**. Les deux réseaux téléchargent eux-mêmes le fichier à l'adresse transmise : Make ne transmet que l'adresse.
+  - **YouTube** : dépôt **à la main** dans YouTube Studio, en **public**, puis lien collé dans l'admin (existant). Pas d'envoi automatique (une vidéo envoyée par un projet Google non audité reste privée).
+  - **LinkedIn** : post avec lien YouTube + vignette (existant) ; vidéo déposée à la main pour les plus importantes.
+  - **Hébergement du fichier le temps de la publication : Supabase Pro** (25 $/mois ; apporte aussi les sauvegardes quotidiennes). La lecture sur le site reste YouTube.
+  - **n8n sur le Synology écarté** : en auto-hébergé, il faut ses propres applications développeur, chacune soumise à validation (LinkedIn Community Management, App Review Meta, audit Google), plus un NAS exposé à internet.
+  - **Essai réel du 12/10 (David, depuis `dev`)** : vidéo « Introduction », fichiers de 141 Mo (vertical) et 152 Mo (horizontal) ; Reel Instagram et vidéo Facebook publiés, « fonctionne parfaitement ». Facebook affiche « Publié par Make » : mention d'attribution que seuls les gestionnaires de la page voient d'après les éditeurs d'outils de publication (pas de source Meta), non retirable ; David l'accepte.
+  - **Reste (David)** : programmer un post en vidéo depuis la production et vérifier qu'il part à l'heure en vidéo ; ouvrir le panneau avec l'accès « contenus » de la community manager ; relire le tutoriel (ajouter une ligne sur « Publié par Make » si souhaité).
+  - **Make — état au 2026-10-11** (captures de David) : champs `media` et `video_url` détectés par le webhook (« Detect new values », nouveau nom de « Redetermine data structure », avec un envoi neutre de Claude) ; branche « Instagram reel » créée (« Create a reel post ») ; branche « Facebook Video » créée (« Upload a Video » en « download a video from URL », « Video caption » vide, puis « Update a Video » avec le « Video ID » du module précédent). **Confirmé par David le 11/10** : `text` dans « Video caption » de « Update a Video », filtre « Facebook Video » placé avant « Upload a Video », règle « `media` différent de `video` » sur les deux branches d'origine. **Reste l'essai réel, prévu par David le 12/10.**
+  - **Tutoriel pour la community manager** (Claude Docs, 11/10, deux captures du panneau) : https://claude.ai/code/artifact/802932ef-93f1-4bdf-8f50-15908eb08078 — il décrit le parcours une fois en production ; à relire après l'essai réel.
+  - **À faire (David, pas-à-pas donné par Claude le 10/10)** :
+  - 1. ~~**Make, branches existantes Instagram et Facebook** : ajouter au filtre la condition « `media` différent de `video` » (un envoi sans champ `media`, comme ceux de la production actuelle, continue de passer).~~ ✅ fait par David le 11/10
+  - 2. ~~**Make, branche Reel Instagram** : filtre `network` = `instagram` et `media` = `video` ; module « Create a Reel Post », adresse de la vidéo = `video_url`, légende = `text`.~~ ✅ fait par David le 11/10
+  - 3. ~~**Make, branche vidéo Facebook** : filtre `network` = `facebook` et `media` = `video` ; module « Upload a Video » en mode « Download a video from URL » (adresse = `video_url`), **description laissée vide**, suivi du module « Update a Video » (description = `text`). Raison : la documentation de Make prévient qu'une description contenant des chiffres au moment de l'envoi fait masquer la vidéo par Facebook (« Your post goes against our community standards so only you can see it »), et nos textes en contiennent (nom de l'association, lien). Repli si le module télécharge lui-même le fichier (limite de 5 Mo) : « Make an API Call » (`POST /{id de la page}/videos`, `file_url` = `video_url`). Libellés relevés dans la documentation et des tutoriels, pas à l'écran : à confirmer à la mise en place.~~ ✅ fait par David le 11/10
+     - ~~Au préalable, pour que `media` et `video_url` apparaissent dans Make : « Redetermine data structure » sur le webhook, puis un envoi neutre fait par Claude (réseau fictif, aucune branche ne publie).~~ ✅ fait par David le 11/10
+  - 4. ~~**Essai par réseau** depuis `dev` (ouvrir une vidéo existante par le crayon, ou en créer une : on arrive désormais sur sa page, panneau ouvert) avec une vidéo courte, par **« Envoyer maintenant »** (pas « Programmer » : la tâche planifiée appelle la production, qui n'a pas encore ce code et enverrait le post en image).~~ ✅ fait par David le 12/10 (Instagram et Facebook)
+  - 5. ~~**Mise en production**~~ ✅ faite le 12/10 (`c1308f1`) ; **reste l'essai d'un post programmé**.
+  - **À savoir pour l'export des vidéos** : MP4 ou MOV, H.264 ou HEVC, option « démarrage rapide » (fast start) cochée, sinon Meta refuse le Reel ; Reel de 3 s à 15 min, 300 Mo au plus (référence de Meta) ; au-delà de ~90 s un Reel peut ne pas apparaître dans l'onglet Reels (non confirmé par Meta).
+- [OK] 2026-11-26 : Studio des visuels Instagram — en production depuis le 13/11 (`2c9abe0`) (posé le 2026-11-12) (En cours)
+  - **essai en production (ordinateur et téléphone) et tutoriel partagé avec la community manager : fait par David (confirmé le 26/11)**
+  - **Contexte** : préparé dans le dépôt messagerie (`docs/studio-instagram/` : spécification, prompt, code de la maquette validée https://claude.ai/artifact/8onB9d4Q2ZhHR2Tv9hhDUq). Depuis la page d'un article de l'admin, recadrer la couverture en post 4:5 et story 9:16 avec l'habillage de la charte, choisir la tonalité, enregistrer ; le post Instagram de l'article part avec le visuel 4:5 (Make inchangé) ; la story se télécharge seulement.
+  - [x] ~~Étape 1 : gabarit et studio sans enregistrement~~ ✅ 12/11 (`4ec6abb`) : identique à la maquette au pixel sur 34 cas.
+  - [x] ~~**David** : comparer à l'œil sur dev avec la maquette~~ ✅ 12/11 : étapes 1 et 2 essayées et validées.
+  - [x] ~~Étape 2 : couverture en grand~~ ✅ 12/11 (`8187c11`) : Unsplash et Pexels en 3 840 px, sans route relais (CORS ouvert, vérifié).
+  - [x] ~~Étape 3 : enregistrement~~ ✅ 12/11 (`0cc1806`) : SQL lancé par David (contraintes uniques simples au lieu d'index partiels), dépôt signé, contrôle sharp, réglages retrouvés à la réouverture, fichiers effacés avec l'article.
+  - [x] ~~Étape 4 : branchement de l'envoi~~ ✅ 12/11 (`5192d7d`) : Instagram reçoit le visuel 4:5 (vérifié avec un faux Make local), vignette et bouton du studio dans la carte Instagram.
+  - [ ] **David** (à la fin du chantier, pas prioritaire : la community manager publie avec son propre outil) : essai réel depuis dev.100000medecins.org — sur un article à publier vraiment sur Instagram, créer le visuel (carte Instagram du panneau « Publier sur les réseaux »), puis « Envoyer maintenant » (pas « Programmer » : la tâche planifiée appelle la production) ; vérifier sur Instagram que le post porte le visuel 4:5. Base partagée : le visuel et le post « envoyé » restent sur l'article en production.
+  - [x] ~~Étape 5 : accroche proposée par Claude~~ ✅ 12/11 (`982d390`) : 3 accroches (Opus 5.5) quand le titre ne tient pas, 7 à 11 s, la meilleure remplace le titre.
+  - [x] ~~Studio hors d'un article~~ ✅ 13/11 (`6360872`) : Admin → Blog → « Studio Instagram », photo importée + texte libre, téléchargement, rien d'enregistré.
+  - [x] ~~Étape 6 : tutoriel de la community manager~~ ✅ 13/11 : https://claude.ai/artifact/4AFMFGPNq9189TUcGstamg (privé).
+  - [x] ~~Mise en production~~ ✅ 13/11 (`2c9abe0`, `dev` fusionné dans `main`) : vérifiée en production, annuaire toujours éteint (`404 annuaire_ferme`). Tonalités « Orange plein » et « Vert plein » ajoutées avant (`d6c73ae`).
+  - [ ] **David** : essai en production (studio d'un article, studio libre, sur ordinateur et sur téléphone) ; puis partager le tutoriel avec la community manager (menu Partager de la page).
+  - [x] ~~Non essayé : Firefox~~ ✅ 13/11 : chemin des logos propre à Firefox simulé dans Chrome, JPEG identique à 3 pixels près ; pas besoin d'installer Firefox.
+- [ABANDONNÉ] 2026-11-26 : Informer l'ISNAR de la question e-CPF « médecins juniors » (2026-07-20) (Communication)
+  - **abandonné par David le 26/11 (« oublie »)**
+  - Envoyer un mail à l'**ISNAR** (syndicat des internes) pour les informer que 100 000 Médecins a **ajouté une question sur la gestion de la carte e-CPF** (Carte de Professionnel en Formation) dans les questionnaires, à destination des remplaçants/internes. Cf. question livrée le 2026-07-08 (`tt_ecpf_remplacant` / `detail_ecpf_junior`).
+- [ABANDONNÉ] 2026-11-26 : Contacter les créateurs de contenu pour la section tutos / articles / vidéos (Communication)
+  - **abandonné par David le 26/11 (« oublie »)**
+  - **Whydoc** — intégration vidéos/stories
+  - Objectif : associer ces créateurs à la section tutos, articles et vidéos stories de la plateforme
+- [ABANDONNÉ] 2026-11-26 : Peupler les prix et coordonnées des éditeurs (2026-06-04) (Communication)
+  - **abandonné par David le 26/11 (« oublie »), avec l'activation de l'affichage des prix**
+  - **Contexte** : nouveau module tarification livré (cf CHANGELOG 2026-06-04) mais peu de prix renseignés en BDD pour le moment. Le toggle global « Afficher les prix sur le site » est OFF tant qu'une masse critique n'est pas atteinte.
+  - **Coordonnées éditeurs** : le bloc « Contacts commerciaux » est désormais masqué par défaut (toggle OFF dans `/admin/parametres`) car beaucoup de coordonnées en BDD sont incorrectes ou inappropriées. À nettoyer + compléter pour pouvoir réactiver le toggle.
+  - **À faire** : demander à Agathe si elle veut s'en charger (collecte auprès des éditeurs des prix officiels + coordonnées commerciales + support à jour). Une fois la base à jour, activer les 2 toggles dans `/admin/parametres`.
+  - **MAJ 2026-07-22** : les contacts sont désormais **multiples** (plusieurs commerciaux/support par solution, cf CHANGELOG). ✅ **Toggle commercial réactivé (global, 2026-07-23)** — l'item « Contacts multiples — suites » est clos (archivé le 2026-07-26). Reste ici la **collecte** des coordonnées/prix à jour (Agathe, cf. ci-dessus).
+- [OK] 2026-11-26 : `publishArticle` revalide la mauvaise URL (vu le 2026-09-30) (Nettoyage)
+  - **corrigé le 26/11 (`publishArticle` relit le slug, revalide `/blog/<slug>` et `/`), en production avec `e5c2022`**
+  - Le bouton « Publier » du panneau réseaux sociaux ([SocialPanel](src/components/admin/SocialPanel.tsx)) appelle `publishArticle`, qui revalide `/blog/${id}` (l'UUID) au lieu de `/blog/${slug}`, et pas l'accueil. Effet : la page de l'article et l'aperçu blog de l'accueil peuvent attendre jusqu'à 1 h (expiration ISR) avant de refléter la publication. Correctif de 2 lignes (relire le slug, revalider `/blog/${slug}` et `/`), comme `updateArticle` le fait depuis le 2026-09-30.
+- [ABANDONNÉ] 2026-11-26 : Tooltip note globale — affiner après la livraison initiale (2026-05-30) (UX / UI)
+  - **abandonné par David le 26/11 (« oublie ») ; la modale reste désactivable dans `/admin/pages`**
+  - **Livré (2026-05-30)** : tooltip cliquable à côté de la note globale sur chaque fiche solution (popover au survol + modale au clic), éditable depuis `/admin/pages` → « Tooltip — Note globale des solutions ».
+  - **À retravailler (2026-06-04)** : refaire le texte de la modale d'information (titre + corps) à côté de la note globale sur les pages solutions. Le texte actuel est à revoir avant éventuelle réactivation de la modale via le nouveau toggle `modale_active` dans l'admin (livré 2026-06-04). Pour rappel, la modale est désormais désactivable par défaut depuis `/admin/pages` → « Tooltip — Note globale des solutions ».
+- [OK] 2026-11-26 : ⚠️ Passer Vercel Pro AVANT la campagne de rentrée (décidé le 2026-08-08) (Performance)
+  - **passage à Vercel Pro fait par David (confirmé le 26/11)**
+  - **Décision** : ne pas basculer maintenant (59 % projeté, marge confortable en régime normal), **mais basculer avant l'envoi aux syndicats**.
+  - **Pourquoi** : sur Hobby, dépassement = **mise en pause du site**, pas un throttle. Une campagne réussie multiplie les **conversions** (inscriptions + évaluations = le chemin CPU coûteux ; les lectures de pages sont absorbées par l'ISR) → ×1,7 de marge ne suffit plus sur un pic de quelques jours.
+  - **Coût** : 20 $/mois/siège. L'Active CPU on-demand `iad1` = 0,128 $/CPU-heure → ~0,40 $/mois de compute à ce volume, absorbé par le crédit d'usage Pro. **C'est une prime d'assurance anti-downtime, pas une facture de calcul.**
+  - Réversible : on peut redescendre en Hobby après la campagne si le trafic retombe.
+- [ABANDONNÉ] 2026-11-26 : Affichage des prix — plomberie livrée, remplissage en cours (Nouvelles catégories de solutions)
+  - **abandonné par David le 26/11 (« oublie », avec la collecte des prix) ; l'interrupteur reste éteint et le badge « Bientôt affiché sur le site » reste dans l'espace éditeur**
+  - **Plomberie livrée 2026-06-04** : helpers `src/lib/prix.ts`, table `app_settings` + toggle `/admin/parametres` (OFF par défaut), bloc Tarification fiche solution, indicateur €/€€/€€€/€€€€ + tri, colonne « Prix » + filtre admin, aperçu éditeur.
+  - **En cours** : remplissage des prix par les éditeurs — **mails envoyés**. 24 solutions ont déjà un vrai prix au 2026-06-20 (scraping abandonné : sources tierces contradictoires/périmées).
+  - **Reste** : une fois la masse critique atteinte, **activer le toggle** dans `/admin/parametres` + retirer le badge « Bientôt affiché sur le site » (`src/app/mon-compte/mon-espace-editeur/page.tsx`).
+
 **2026-09-30 — archivage**
 - [OK] 2026-08-19 : Terminer le branchement de la supervision des sauvegardes (2026-08-06) (En cours)
   - > _Ci-dessous : l'état au 2026-08-06, conservé pour la trace. Le bilan à jour est en bas de section._

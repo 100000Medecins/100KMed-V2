@@ -5,6 +5,19 @@
 
 ---
 
+## [2026-11-26] — « Publier » un article revalide la bonne adresse (en production) ; revue de la TODO
+
+- [admin.ts](src/lib/actions/admin.ts) `publishArticle` (bouton « Publier » du panneau réseaux sociaux) : relit le slug au moment de la mise à jour et revalide `/blog/<slug>` et l'accueil, au lieu de `/blog/<id>` (adresse inexistante) ; la page de l'article et l'aperçu blog de l'accueil pouvaient attendre jusqu'à 1 h. Build vert, fusion `dev` → `main` sans copie de travail (`e5c2022`), Vercel « Production » `success`.
+- Vérifications en base (lecture) :
+  - Relance PSC du 23/11 : les 5 comptes vérifiés (Mercier, Francis, Sidorkiewicz, Longépé, Pineau) ont bien été épargnés (toujours 3 relances, la dernière le 09/11) ; 110 relances parties, dont 102 quatrièmes et dernières.
+  - Contrôle CSRF de la connexion PSC (`state_check` depuis le 08/10) : `ok` 63, `absent` 420 (87 %), `different` 0 → bloquer refuserait près de 9 connexions sur 10 ; décision laissée à David (reco : ne pas bloquer).
+  - Entonnoir `/completer-profil` : 117 emails laissés sur 408 médecins passés par l'écran (29 %), 0 erreur ; les choix de notifications du 23/09 n'ont pas changé le taux (27-35 % des nouveaux comptes PSC par mois).
+  - 69 évaluations enregistrées depuis le SQL du 06/10 (vérification restée ouverte dans la TODO).
+  - `evaluations_firebase_backup` n'existe plus en base ni dans les types : suppression faite à une date non notée. Export local présent sur AzertyPC. Avant de supprimer le projet Firebase : il ne contient pas que les évaluations, et aucun export complet de l'original n'existe (signalé à David).
+- TODO : 9 éléments archivés dans [TODO-archive.md](TODO-archive.md) — faits (vidéo native, studio Instagram, Vercel Pro, `publishArticle`), abandonnés par David (ISNAR, Whydoc, prix et coordonnées des éditeurs, affichage des prix, info-bulle de la note globale).
+
+---
+
 ## [2026-11-26] — Wysor dupliqué dans IA Documentaires (logiciel « frontière »)
 
 Demande de David : Wysor, saisi dans IA Scribes, est aussi une IA documentaire. En attendant qu'une fiche puisse appartenir à deux catégories (réflexion en cours), copie de la fiche.

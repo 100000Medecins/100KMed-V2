@@ -82,13 +82,15 @@ _(rien en cours)_
 
 **À vérifier** : un lot de 3 sujets apparaît dans `/admin/blog`, l'email de notification est arrivé à `contact@`, et les sujets « actu » ont **des sources** (elles étaient toutes vides avant le fix). En cas d'échec, les logs Vercel `[ai:propositions-sujets]` donnent `stop_reason`, tokens, début et fin de la réponse. On peut aussi tester avant lundi via « Regénérer ».
 
-### ⏰ Le 2026-10-07 — Lire l'entonnoir `/completer-profil` (posé le 2026-09-23)
+### Entonnoir `/completer-profil` — lu le 2026-11-26, décision à prendre (posé le 2026-09-23)
+
+**Lecture du 26/11 (Claude)** : 456 passages sur l'écran par 408 médecins, **117 ont laissé leur email (29 %)**, **0 erreur**, 0 fusion. L'étape « saisie » est sous-comptée (85 saisies pour 118 envois : remplissage automatique ou collage) → inexploitable. Les choix de notifications n'ont **rien changé** : part des nouveaux comptes PSC avec email 35 % en septembre, 29 % en octobre, 27 % en novembre (31 % en mai-juin, 52 % en juillet). Choix faits : 72 gardent le réglage proposé (relances + infos), 23 ajoutent les études cliniques, 16 refusent tout. **Conclusion** : 7 sur 10 partent sans rien toucher → c'est l'accroche (le bénéfice) qu'il faut travailler, ou le moment où on demande l'email, pas le formulaire. **À décider (David)** : tenter autre chose (accroche, ou demander l'email après le dépôt d'un avis) ou accepter ce taux.
 
 **Contexte** : ~2/3 des inscrits PSC ne laissent jamais leur email (PSC ne le fournit pas → compte en `psc-{rpps}@psc.sante.fr`, et sans email on ne peut pas les relancer). Taux de complétion : ~12 % avant la refonte du 17/06, ~55 % juste après, redescendu à ~20-35 % depuis août. Pour 97 % d'entre eux l'écran n'a **déjà qu'un seul champ** (l'email, obligatoire) → ce n'est pas un problème de formulaire trop long.
 
 **Livré le 2026-09-23** : mesure étape par étape dans `psc_session_events` (`completer_view` → `completer_email_input` → `completer_submit` → `completer_success`/`fusion`/`error`, reliées par `correlation_id` = une visite) + les 4 choix de notifications affichés sur l'écran pour donner une raison de laisser l'email.
 
-**À faire** : demander à Claude la requête d'entonnoir, puis décider :
+**Grille de lecture prévue le 23/09** :
 - beaucoup de `view` sans `email_input` → ils partent sans rien toucher : travailler l'accroche (bénéfice), pas la contrainte ;
 - des `email_input` sans `submit` → friction à la saisie ;
 - des `completer_error` → bug à corriger ;
@@ -106,52 +108,6 @@ _(rien en cours)_
 
 **Programmation des posts — ✅ active et validée (2026-10-10)** : `pg_cron` + `pg_net` activées par David, tâche `envoyer-posts-reseaux` (toutes les 5 min, secret `cron_secret` dans Vault), variable Vercel `POSTS_PROGRAMMATION_ACTIVE=true`. Premier post programmé (Facebook, 13 h 10) transmis à Make à 13:10:03. La tâche ne touche que `posts_reseaux`, aucun email. **Arrêt** : `select cron.unschedule('envoyer-posts-reseaux');` + retirer la variable.
 
-### Vidéo native sur les réseaux — en production depuis le 2026-10-12 ; reste l'essai d'un post programmé (posé le 2026-10-08)
-
-**Fait (CHANGELOG du 10/10)** : Supabase Pro, bucket privé `videos-reseaux`, table `videos_fichiers`, colonne `posts_reseaux.media`, dépôt des deux fichiers dans le panneau « Publier sur les réseaux » d'une vidéo, choix image / vidéo par post, envoi de `media` et `video_url` à Make, effacement automatique des fichiers. **En production depuis le 12/10** (`c1308f1`, code vidéo seul reporté sur `main`).
-
-**Décisions de David (10/10)** :
-- **Aucun fichier ne passe par Make** (pas de formule Make payante : Free limite un fichier à 5 Mo, Core à 100 Mo, et les vidéos font 2-3 min, soit ~100-200 Mo).
-- **Instagram** : Reel avec le fichier **vertical** ; **Facebook** : vidéo avec le fichier **horizontal**. Les deux réseaux téléchargent eux-mêmes le fichier à l'adresse transmise : Make ne transmet que l'adresse.
-- **YouTube** : dépôt **à la main** dans YouTube Studio, en **public**, puis lien collé dans l'admin (existant). Pas d'envoi automatique (une vidéo envoyée par un projet Google non audité reste privée).
-- **LinkedIn** : post avec lien YouTube + vignette (existant) ; vidéo déposée à la main pour les plus importantes.
-- **Hébergement du fichier le temps de la publication : Supabase Pro** (25 $/mois ; apporte aussi les sauvegardes quotidiennes). La lecture sur le site reste YouTube.
-- **n8n sur le Synology écarté** : en auto-hébergé, il faut ses propres applications développeur, chacune soumise à validation (LinkedIn Community Management, App Review Meta, audit Google), plus un NAS exposé à internet.
-
-**Essai réel du 12/10 (David, depuis `dev`)** : vidéo « Introduction », fichiers de 141 Mo (vertical) et 152 Mo (horizontal) ; Reel Instagram et vidéo Facebook publiés, « fonctionne parfaitement ». Facebook affiche « Publié par Make » : mention d'attribution que seuls les gestionnaires de la page voient d'après les éditeurs d'outils de publication (pas de source Meta), non retirable ; David l'accepte.
-
-**Reste (David)** : programmer un post en vidéo depuis la production et vérifier qu'il part à l'heure en vidéo ; ouvrir le panneau avec l'accès « contenus » de la community manager ; relire le tutoriel (ajouter une ligne sur « Publié par Make » si souhaité).
-
-**Make — état au 2026-10-11** (captures de David) : champs `media` et `video_url` détectés par le webhook (« Detect new values », nouveau nom de « Redetermine data structure », avec un envoi neutre de Claude) ; branche « Instagram reel » créée (« Create a reel post ») ; branche « Facebook Video » créée (« Upload a Video » en « download a video from URL », « Video caption » vide, puis « Update a Video » avec le « Video ID » du module précédent). **Confirmé par David le 11/10** : `text` dans « Video caption » de « Update a Video », filtre « Facebook Video » placé avant « Upload a Video », règle « `media` différent de `video` » sur les deux branches d'origine. **Reste l'essai réel, prévu par David le 12/10.**
-
-**Tutoriel pour la community manager** (Claude Docs, 11/10, deux captures du panneau) : https://claude.ai/code/artifact/802932ef-93f1-4bdf-8f50-15908eb08078 — il décrit le parcours une fois en production ; à relire après l'essai réel.
-
-**À faire (David, pas-à-pas donné par Claude le 10/10)** :
-1. ~~**Make, branches existantes Instagram et Facebook** : ajouter au filtre la condition « `media` différent de `video` » (un envoi sans champ `media`, comme ceux de la production actuelle, continue de passer).~~ ✅ fait par David le 11/10
-2. ~~**Make, branche Reel Instagram** : filtre `network` = `instagram` et `media` = `video` ; module « Create a Reel Post », adresse de la vidéo = `video_url`, légende = `text`.~~ ✅ fait par David le 11/10
-3. ~~**Make, branche vidéo Facebook** : filtre `network` = `facebook` et `media` = `video` ; module « Upload a Video » en mode « Download a video from URL » (adresse = `video_url`), **description laissée vide**, suivi du module « Update a Video » (description = `text`). Raison : la documentation de Make prévient qu'une description contenant des chiffres au moment de l'envoi fait masquer la vidéo par Facebook (« Your post goes against our community standards so only you can see it »), et nos textes en contiennent (nom de l'association, lien). Repli si le module télécharge lui-même le fichier (limite de 5 Mo) : « Make an API Call » (`POST /{id de la page}/videos`, `file_url` = `video_url`). Libellés relevés dans la documentation et des tutoriels, pas à l'écran : à confirmer à la mise en place.~~ ✅ fait par David le 11/10
-   - ~~Au préalable, pour que `media` et `video_url` apparaissent dans Make : « Redetermine data structure » sur le webhook, puis un envoi neutre fait par Claude (réseau fictif, aucune branche ne publie).~~ ✅ fait par David le 11/10
-4. ~~**Essai par réseau** depuis `dev` (ouvrir une vidéo existante par le crayon, ou en créer une : on arrive désormais sur sa page, panneau ouvert) avec une vidéo courte, par **« Envoyer maintenant »** (pas « Programmer » : la tâche planifiée appelle la production, qui n'a pas encore ce code et enverrait le post en image).~~ ✅ fait par David le 12/10 (Instagram et Facebook)
-5. ~~**Mise en production**~~ ✅ faite le 12/10 (`c1308f1`) ; **reste l'essai d'un post programmé**.
-
-**À savoir pour l'export des vidéos** : MP4 ou MOV, H.264 ou HEVC, option « démarrage rapide » (fast start) cochée, sinon Meta refuse le Reel ; Reel de 3 s à 15 min, 300 Mo au plus (référence de Meta) ; au-delà de ~90 s un Reel peut ne pas apparaître dans l'onglet Reels (non confirmé par Meta).
-
-### Studio des visuels Instagram — en production depuis le 13/11 (`2c9abe0`) (posé le 2026-11-12)
-
-**Contexte** : préparé dans le dépôt messagerie (`docs/studio-instagram/` : spécification, prompt, code de la maquette validée https://claude.ai/artifact/8onB9d4Q2ZhHR2Tv9hhDUq). Depuis la page d'un article de l'admin, recadrer la couverture en post 4:5 et story 9:16 avec l'habillage de la charte, choisir la tonalité, enregistrer ; le post Instagram de l'article part avec le visuel 4:5 (Make inchangé) ; la story se télécharge seulement.
-
-- [x] ~~Étape 1 : gabarit et studio sans enregistrement~~ ✅ 12/11 (`4ec6abb`) : identique à la maquette au pixel sur 34 cas.
-- [x] ~~**David** : comparer à l'œil sur dev avec la maquette~~ ✅ 12/11 : étapes 1 et 2 essayées et validées.
-- [x] ~~Étape 2 : couverture en grand~~ ✅ 12/11 (`8187c11`) : Unsplash et Pexels en 3 840 px, sans route relais (CORS ouvert, vérifié).
-- [x] ~~Étape 3 : enregistrement~~ ✅ 12/11 (`0cc1806`) : SQL lancé par David (contraintes uniques simples au lieu d'index partiels), dépôt signé, contrôle sharp, réglages retrouvés à la réouverture, fichiers effacés avec l'article.
-- [x] ~~Étape 4 : branchement de l'envoi~~ ✅ 12/11 (`5192d7d`) : Instagram reçoit le visuel 4:5 (vérifié avec un faux Make local), vignette et bouton du studio dans la carte Instagram.
-- [ ] **David** (à la fin du chantier, pas prioritaire : la community manager publie avec son propre outil) : essai réel depuis dev.100000medecins.org — sur un article à publier vraiment sur Instagram, créer le visuel (carte Instagram du panneau « Publier sur les réseaux »), puis « Envoyer maintenant » (pas « Programmer » : la tâche planifiée appelle la production) ; vérifier sur Instagram que le post porte le visuel 4:5. Base partagée : le visuel et le post « envoyé » restent sur l'article en production.
-- [x] ~~Étape 5 : accroche proposée par Claude~~ ✅ 12/11 (`982d390`) : 3 accroches (Opus 5.5) quand le titre ne tient pas, 7 à 11 s, la meilleure remplace le titre.
-- [x] ~~Studio hors d'un article~~ ✅ 13/11 (`6360872`) : Admin → Blog → « Studio Instagram », photo importée + texte libre, téléchargement, rien d'enregistré.
-- [x] ~~Étape 6 : tutoriel de la community manager~~ ✅ 13/11 : https://claude.ai/artifact/4AFMFGPNq9189TUcGstamg (privé).
-- [x] ~~Mise en production~~ ✅ 13/11 (`2c9abe0`, `dev` fusionné dans `main`) : vérifiée en production, annuaire toujours éteint (`404 annuaire_ferme`). Tonalités « Orange plein » et « Vert plein » ajoutées avant (`d6c73ae`).
-- [ ] **David** : essai en production (studio d'un article, studio libre, sur ordinateur et sur téléphone) ; puis partager le tutoriel avec la community manager (menu Partager de la page).
-- [x] ~~Non essayé : Firefox~~ ✅ 13/11 : chemin des logos propre à Firefox simulé dans Chrome, JPEG identique à 3 pixels près ; pas besoin d'installer Firefox.
 
 ---
 
@@ -174,14 +130,14 @@ _(rien en cours)_
 #### Droits d'écriture des tables exposées à l'API — 2ᵉ passage (posé le 2026-10-06)
 - **Contexte** : correctif `users` / `evaluations` du 06/10 (CHANGELOG) — les droits Supabase par défaut donnent tout à `anon`/`authenticated`, et une règle « sa propre ligne » sans restriction de colonne laisse modifier des colonnes sensibles.
 - **À revoir** : `questionnaires_these` (une insertion directe peut-elle poser un statut publié et contourner la modération ?), `editeur_claims` et `propositions_utilisateurs` (statut libre), `solutions_utilisees`. Méthode : relever ce que le site écrit avec les droits de l'utilisateur, retirer le reste.
-- **Vérifier (Claude)** qu'une évaluation a bien été enregistrée après le SQL (après le 2026-10-06 20:25 UTC) : 0 au 07/10 à 9 h, nuit comprise (~2 évaluations/jour en moyenne). Les écritures passent par `service_role`, intact.
+- ~~**Vérifier (Claude)** qu'une évaluation a bien été enregistrée après le SQL (après le 2026-10-06 20:25 UTC)~~ ✅ 26/11 : 69 évaluations depuis, dont 44 sur les 30 derniers jours, la dernière le 26/11.
 - ~~Fusionner dans `main` les correctifs du 06/10 et du 07/10~~ ✅ fait le 2026-10-07 (`e6a3243`), vérifié en production.
 - ~~Actions serveur — revue d'accès~~ ✅ faite le 2026-10-08 (17 actions admin protégées, cf. CHANGELOG). **Fusionner dans `main`**.
 - ~~DMH : limiter à ses propres études~~ ✅ fait le 2026-10-08 (décision de David).
 - **Formulaires publics — anti-abus** (vu le 08/10) : l'évaluation anonyme (`submitEvaluationAnonyme`) envoie un email à l'adresse saisie sans Turnstile ; `checkEmailExists` révèle si une adresse a un compte. Ajouter Turnstile (déjà utilisé à l'inscription) et voir si `checkEmailExists` est encore utile.
 - ~~**`/api/upload` : un essai à faire avec un compte non admin**~~ ✅ fait par Claude le 2026-10-10 en production (compte de test temporaire) : `401` sans session, `200` avec la session d'un utilisateur non admin, image WebP lisible ; image et compte de test supprimés.
 - ~~Fusionner dans `main` le correctif `admin-users.ts`~~ ✅ fait le 2026-10-08 (`bb41b77`), vérifié.
-- **⏰ Vers le 2026-10-22 — Connexion PSC : décider le blocage CSRF** (contrôle posé le 08/10, en mesure). Demander à Claude la répartition des `state_check` (`ok` / `absent` / `different`) dans `psc_session_events` depuis la mise en production. Si `absent` et `different` sont nuls ou isolés → poser `PSC_ETAT_STRICT=true` dans Vercel (Production et Preview) et redéployer. Si `absent` est fréquent → les retours e-CPS changent de navigateur : chercher une autre preuve avant de bloquer.
+- **Connexion PSC : décider le blocage CSRF** (contrôle posé le 08/10, en mesure). **Mesure lue le 26/11** : 483 retours de PSC depuis le 08/10 → `ok` 63, **`absent` 420 (87 %)**, `different` 0 ; proportion stable chaque semaine. Bloquer (`PSC_ETAT_STRICT=true`) refuserait donc près de 9 connexions PSC sur 10 : la plupart des retours e-CPS reviennent dans un autre navigateur que celui de départ. Aucune tentative d'attaque vue (`different` = 0). **Reco Claude : ne pas bloquer, garder la mesure, clore le sujet** (risque faible : il faudrait qu'un tiers connecte un médecin sur le compte du tiers). **À décider (David).**
 - ~~**Connexion PSC — protection CSRF absente** (vu le 07/10)~~ → contrôle posé le 08/10, cf. ci-dessus. Détail d'origine : le cookie `psc_state` est posé par `connectWithPsc` / `psc-initier` mais jamais comparé au `state` au retour. Un tiers peut faire aboutir dans le navigateur d'un médecin une connexion PSC qu'il a lui-même lancée (connexion sur le compte du tiers). Ajouter la comparaison, en vérifiant que le cookie survit bien au passage par l'application e-CPS (cf. CLAUDE.md : cookies plutôt que sessionStorage pour cette raison).
 
 ### Sauvegardes de la base
@@ -194,19 +150,6 @@ _(rien en cours)_
 - ✅ Copie périmée du script hors repo : **absente du laptop (AzertyPC)** au 2026-09-24. Reste à vérifier sur le desktop (MSF-MG1).
 
 ### Communication
-
-#### Informer l'ISNAR de la question e-CPF « médecins juniors » (2026-07-20)
-- Envoyer un mail à l'**ISNAR** (syndicat des internes) pour les informer que 100 000 Médecins a **ajouté une question sur la gestion de la carte e-CPF** (Carte de Professionnel en Formation) dans les questionnaires, à destination des remplaçants/internes. Cf. question livrée le 2026-07-08 (`tt_ecpf_remplacant` / `detail_ecpf_junior`).
-
-#### Contacter les créateurs de contenu pour la section tutos / articles / vidéos
-- **Whydoc** — intégration vidéos/stories
-- Objectif : associer ces créateurs à la section tutos, articles et vidéos stories de la plateforme
-
-#### Peupler les prix et coordonnées des éditeurs (2026-06-04)
-- **Contexte** : nouveau module tarification livré (cf CHANGELOG 2026-06-04) mais peu de prix renseignés en BDD pour le moment. Le toggle global « Afficher les prix sur le site » est OFF tant qu'une masse critique n'est pas atteinte.
-- **Coordonnées éditeurs** : le bloc « Contacts commerciaux » est désormais masqué par défaut (toggle OFF dans `/admin/parametres`) car beaucoup de coordonnées en BDD sont incorrectes ou inappropriées. À nettoyer + compléter pour pouvoir réactiver le toggle.
-- **À faire** : demander à Agathe si elle veut s'en charger (collecte auprès des éditeurs des prix officiels + coordonnées commerciales + support à jour). Une fois la base à jour, activer les 2 toggles dans `/admin/parametres`.
-- **MAJ 2026-07-22** : les contacts sont désormais **multiples** (plusieurs commerciaux/support par solution, cf CHANGELOG). ✅ **Toggle commercial réactivé (global, 2026-07-23)** — l'item « Contacts multiples — suites » est clos (archivé le 2026-07-26). Reste ici la **collecte** des coordonnées/prix à jour (Agathe, cf. ci-dessus).
 
 #### Vidéos par solution — étendre la découverte YouTube
 - **Acquis (2026-05-24)** : plomberie complète livrée — table `video_solutions` (M-N) avec RLS, script `scripts/discover-videos-youtube.mjs` avec filtres (lang fr, durée ≥ 60s, vues ≥ 100, date < 5 ans, blacklist termes dev, bonus mots pro-santé), galerie publique des fiches solutions affiche automatiquement les vidéos validées, admin a panneaux symétriques côté vidéo (multi-select solutions) et côté solution (chips vidéos), badges 🎬 dans le panel propositions à modérer.
@@ -225,9 +168,6 @@ _(rien en cours)_
 
 ### Nettoyage
 
-#### `publishArticle` revalide la mauvaise URL (vu le 2026-09-30)
-- Le bouton « Publier » du panneau réseaux sociaux ([SocialPanel](src/components/admin/SocialPanel.tsx)) appelle `publishArticle`, qui revalide `/blog/${id}` (l'UUID) au lieu de `/blog/${slug}`, et pas l'accueil. Effet : la page de l'article et l'aperçu blog de l'accueil peuvent attendre jusqu'à 1 h (expiration ISR) avant de refléter la publication. Correctif de 2 lignes (relire le slug, revalider `/blog/${slug}` et `/`), comme `updateArticle` le fait depuis le 2026-09-30.
-
 #### Nettoyage progressif des ~270 erreurs ESLint préexistantes — règle CLAUDE.md active
 - **État 2026-05-25** : règle « migration au fil de l'eau » ajoutée dans [CLAUDE.md](CLAUDE.md) → les `as any` typables seront nettoyés automatiquement quand je touche les fichiers concernés pour d'autres raisons.
 - **Pas un sujet de fiabilité** : `tsc --noEmit` passe, `next build` passe, le site tourne.
@@ -236,16 +176,12 @@ _(rien en cours)_
 
 #### Couper définitivement le cordon Firebase — EN COURS (2026-07-26)
 - ✅ **Fait (code, 2026-07-26)** : `firebase-admin` désinstallé (−160 packages) ; **16 scripts** important `firebase-admin` supprimés ; **0 import résiduel** dans `src/` ; `npm run build` vert.
-- ✅ **Backup exporté avant coupure** : `evaluations_firebase_backup` (679 lignes) → `firebase-final-backup/…json` (1,26 Mo, gitignoré — **local à ce poste**, à copier vers une archive durable si besoin cross-machine).
-- ⏳ **Reste (DDL, David)** : `DROP TABLE public.evaluations_firebase_backup;` puis régénérer `src/types/database.ts`.
-- ⏳ **Côté Google (quand tu veux, sans urgence — coût nul)** : **résilier le projet Firebase** + révoquer le service-account `medecins-7a4ed-firebase-adminsdk-*.json`.
+- ✅ **Backup exporté avant coupure** : `evaluations_firebase_backup` (679 lignes) → `firebase-final-backup/evaluations_firebase_backup_2026-07-25.json` (1,26 Mo, gitignoré — **sur le portable AzertyPC seulement**, présent au 26/11). **On le garde** (décision de David du 26/11) ; à copier sur le NAS pour ne pas dépendre d'un seul poste.
+- ✅ ~~DDL : `DROP TABLE public.evaluations_firebase_backup`~~ : constaté le 26/11, la table n'existe plus en base ni dans `src/types/database.ts` (suppression faite à une date non notée).
+- ⏳ **Côté Google (David, accord du 26/11)** : **supprimer le projet Firebase** `medecins-7a4ed` (console Firebase → Paramètres du projet → Supprimer le projet ; Google le garde 30 jours avant effacement) — supprimer le projet révoque aussi le service-account `medecins-7a4ed-firebase-adminsdk-*.json`.
+- ⚠️ **Avant de supprimer (à trancher, 26/11)** : la sauvegarde locale ne couvre **que les 679 évaluations**. Le projet contient encore tout l'ancien site : Firestore (15 collections, dont `users` 6 421, `evaluations` 717, `resultats` 1 300, `solutionsUtilisees` 785), les comptes Firebase Auth et peut-être des fichiers Storage. Tout a été migré dans Supabase en avril, mais il n'existe **aucun export complet** de l'original. Option : export complet en JSON avant suppression (script ponctuel, `firebase-admin` installé sans l'enregistrer ; clé du compte de service à regénérer, elle n'est pas sur le portable).
 
 ### UX / UI
-
-#### Tooltip note globale — affiner après la livraison initiale (2026-05-30)
-
-- **Livré (2026-05-30)** : tooltip cliquable à côté de la note globale sur chaque fiche solution (popover au survol + modale au clic), éditable depuis `/admin/pages` → « Tooltip — Note globale des solutions ».
-- **À retravailler (2026-06-04)** : refaire le texte de la modale d'information (titre + corps) à côté de la note globale sur les pages solutions. Le texte actuel est à revoir avant éventuelle réactivation de la modale via le nouveau toggle `modale_active` dans l'admin (livré 2026-06-04). Pour rappel, la modale est désormais désactivable par défaut depuis `/admin/pages` → « Tooltip — Note globale des solutions ».
 
 #### Extraire des composants UI partagés (mini design system pragmatique)
 - **Constat** : 7 valeurs de `rounded-*` (348× xl, 279× lg, 168× card, 72× button, 69× 2xl…), 10 variations de padding pour des boutons « primaire » (42× `px-4 py-2`, 23× `px-7 py-3`…), 4 styles de badges concurrents, 10 fichiers qui redéclarent `inputClass` inline, 10 fichiers avec leur propre overlay `fixed inset-0 bg-black/`.
@@ -266,11 +202,7 @@ _(rien en cours)_
 
 ### Performance
 
-#### ⚠️ Passer Vercel Pro AVANT la campagne de rentrée (décidé le 2026-08-08)
-- **Décision** : ne pas basculer maintenant (59 % projeté, marge confortable en régime normal), **mais basculer avant l'envoi aux syndicats**.
-- **Pourquoi** : sur Hobby, dépassement = **mise en pause du site**, pas un throttle. Une campagne réussie multiplie les **conversions** (inscriptions + évaluations = le chemin CPU coûteux ; les lectures de pages sont absorbées par l'ISR) → ×1,7 de marge ne suffit plus sur un pic de quelques jours.
-- **Coût** : 20 $/mois/siège. L'Active CPU on-demand `iad1` = 0,128 $/CPU-heure → ~0,40 $/mois de compute à ce volume, absorbé par le crédit d'usage Pro. **C'est une prime d'assurance anti-downtime, pas une facture de calcul.**
-- Réversible : on peut redescendre en Hobby après la campagne si le trafic retombe.
+_(rien en cours)_
 
 ### SEO / Référencement
 
@@ -336,7 +268,7 @@ _(rien en cours)_
 - Rappel du fonctionnement : première relance le lundi qui suit les 7 jours après le dépôt, puis une toutes les 2 semaines, 4 au plus. Les 34 évaluations MedGPT sont relancées comme les autres (décision de David). L'adresse des liens est tirée de l'appel de Vercel.
 - ~~**Notes figées « défigées » (12/11, sur `dev`)** : à reporter sur `main` avec le correctif ci-dessous, puis recalculer les 7 fiches et relire leurs notes publiques.~~ ✅ 12/11 : `3b4aa13` en production, 7 fiches recalculées, notes publiques relues (CHANGELOG).
 - ~~**⏰ Avant le lundi 23/11 — reporter sur `main` le correctif du 12/11** (rattachement à la validation PSC, pas de relance aux comptes vérifiés).~~ ✅ 12/11 : `e7c51f8` en production ; l'admin compte 125 évaluations relançables (130 moins les 5 comptes vérifiés).
-- **⏰ Lundi 23/11 après 11 h — relire la relance PSC** : demander à Claude si Mercier, Francis, Sidorkiewicz, Longépé et Pineau ont été épargnés (`relance_psc_count` inchangé) et si la réponse de la tâche porte `comptesVerifiesIgnores`.
+- ~~**⏰ Lundi 23/11 après 11 h — relire la relance PSC** : Mercier, Francis, Sidorkiewicz, Longépé et Pineau épargnés ?~~ ✅ 26/11 : épargnés (toujours 3 relances, la dernière le 09/11) ; 110 relances parties le 23/11, dont **102 étaient la 4ᵉ et dernière** → la relance PSC est presque arrivée au bout (une dizaine d'évaluations reçoivent encore des relances).
 - Observation du 12/11, non traitée : `contact_email` se saisit sans vérification (`completeProfile`), et la validation PSC rattache les évaluations en attente déposées à cette adresse. Un médecin vérifié pourrait donc s'attribuer l'évaluation en attente d'un confrère dont il connaît l'adresse (existait avant le correctif).
 
 #### Clé SendGrid du site à restreindre (David, dans SendGrid — vu le 2026-10-09)
@@ -376,10 +308,6 @@ _(rien en cours)_
   3. quand ? Fusionner les deux fiches Wysor est trivial tant qu'elles n'ont aucun avis ; plus on attend, plus il y aura d'avis à fusionner.
 - **D'ici là** : un autre logiciel frontière → copie par le script (`--source <slug> --categorie <slug> --slug <nouveau>`, dry-run puis `--execute`). Sur `wysor-documentaire`, étiquettes à compléter dans l'admin si souhaité (Freemium, moteurs LLM…).
 
-#### Affichage des prix — plomberie livrée, remplissage en cours
-- **Plomberie livrée 2026-06-04** : helpers `src/lib/prix.ts`, table `app_settings` + toggle `/admin/parametres` (OFF par défaut), bloc Tarification fiche solution, indicateur €/€€/€€€/€€€€ + tri, colonne « Prix » + filtre admin, aperçu éditeur.
-- **En cours** : remplissage des prix par les éditeurs — **mails envoyés**. 24 solutions ont déjà un vrai prix au 2026-06-20 (scraping abandonné : sources tierces contradictoires/périmées).
-- **Reste** : une fois la masse critique atteinte, **activer le toggle** dans `/admin/parametres` + retirer le badge « Bientôt affiché sur le site » (`src/app/mon-compte/mon-espace-editeur/page.tsx`).
 
 ---
 
