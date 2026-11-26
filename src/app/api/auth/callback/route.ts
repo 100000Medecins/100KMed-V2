@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     if (user) {
       if (type === 'email_change' && user.email) {
         // Service role : depuis le 2026-10-06, `authenticated` ne peut plus modifier que `users.portrait`.
-        await createServiceRoleClient().from('users').update({ email: user.email, contact_email: user.email }).eq('id', user.id)
+        await createServiceRoleClient().from('users').update({ email: user.email, contact_email: user.email, email_non_verifie: false }).eq('id', user.id)
       }
 
       if (type === 'signup' && user.email) {

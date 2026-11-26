@@ -24,6 +24,24 @@ export type EvaluationEnAttente = {
   moyenne_utilisateur: number | null
   last_date_note: string | null
   email_temp: string | null
+  /** Retrouvée par le jeton du lien envoyé à `email_temp` : la boîte est prouvée. */
+  parJeton?: boolean
+}
+
+/**
+ * Adresses d'un compte qui peuvent servir à lui rattacher des évaluations en attente.
+ *
+ * `email_non_verifie` : adresse saisie sur `/completer-profil` ou après un avis, jamais
+ * prouvée. La compter permettait à un médecin de s'attribuer l'avis en attente d'un confrère
+ * en saisissant son adresse (vu le 2026-11-12, corrigé le 2026-11-26). Elle est alors
+ * écartée ; le jeton du lien envoyé à l'adresse de l'évaluation reste la preuve.
+ */
+export function adressesProuvees(
+  compte: { email: string | null; contact_email: string | null; email_non_verifie: boolean } | null,
+  ...autres: Array<string | null | undefined>
+): Array<string | null | undefined> {
+  if (!compte || compte.email_non_verifie) return autres
+  return [...autres, compte.email, compte.contact_email]
 }
 
 const COLONNES = 'id, solution_id, scores, moyenne_utilisateur, last_date_note, email_temp'
@@ -49,7 +67,7 @@ export async function trouverEvaluationsEnAttente(
       .eq('token_verification', jeton)
       .eq('statut', 'en_attente_psc')
     if (error) throw new Error(`évaluations en attente (jeton) : ${error.message}`)
-    for (const ev of data ?? []) trouvees.set(ev.id, ev)
+    for (const ev of data ?? []) trouvees.set(ev.id, { ...ev, parJeton: true })
   }
 
   // `email_temp` est enregistré en minuscules (submitEvaluationAnonyme).
@@ -251,7 +269,8 @@ export async function assurerSuiviFinalise(
  * vérifié : le message est faux pour lui, et une simple connexion rattache l'évaluation
  * (`rattacherEvalsAnonymes`, route PSC). Lecture complète par pages de 1 000 (environ
  * 7 000 comptes) : une recherche par liste d'adresses manquerait celles enregistrées avec
- * des majuscules.
+ * des majuscules. Les comptes dont l'adresse n'est pas vérifiée sont exclus : leur connexion
+ * ne rattache rien par l'adresse (`adressesProuvees`), seul le lien de la relance le fait.
  */
 export async function adressesDeComptesVerifies(admin: ClientAdmin): Promise<Set<string>> {
   const adresses = new Set<string>()
@@ -261,6 +280,7 @@ export async function adressesDeComptesVerifies(admin: ClientAdmin): Promise<Set
       .from('users')
       .select('id, email, contact_email')
       .not('rpps', 'is', null)
+      .eq('email_non_verifie', false)
       .order('id')
       .range(debut, debut + PAGE - 1)
     if (error) throw new Error(`comptes vérifiés : ${error.message}`)

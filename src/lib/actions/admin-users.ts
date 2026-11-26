@@ -299,6 +299,15 @@ async function assertEditeurAccessToSolution(
   return userRow.editeur_id
 }
 
+/** Colonnes que l'espace éditeur peut modifier (listes blanches, cf. les deux fonctions). */
+const CHAMPS_EDITEUR_MODIFIABLES = [
+  'nom_commercial', 'logo_url', 'logo_titre', 'mot_editeur', 'website', 'contact_ville', 'contact_pays', 'nb_employes',
+] as const
+const CHAMPS_SOLUTION_MODIFIABLES = [
+  'nom', 'logo_url', 'mot_editeur', 'prix_ttc', 'prix_ttc_min', 'prix_ttc_max', 'prix_devise', 'prix_frequence',
+  'prix_duree_engagement_mois', 'support_website', 'contacts_commerciaux', 'contacts_support',
+] as const
+
 /**
  * Met à jour les champs autorisés de l'éditeur (table `editeurs`).
  * Logge chaque champ modifié dans editeurs_edit_log pour audit.
@@ -342,8 +351,11 @@ export async function updateEditeurByUser(
     throw new Error('Éditeur non autorisé')
   }
 
-  // Filtrer les champs définis (undefined = pas touché)
-  const requested = Object.entries(fields).filter(([, v]) => v !== undefined)
+  // Filtrer les champs définis (undefined = pas touché), parmi les seuls champs du formulaire :
+  // le type TypeScript ne protège rien à l'exécution, une requête forgée pouvait écrire
+  // n'importe quelle colonne de `editeurs` (corrigé le 2026-11-26).
+  const requested = Object.entries(fields)
+    .filter(([k, v]) => v !== undefined && (CHAMPS_EDITEUR_MODIFIABLES as readonly string[]).includes(k))
   if (requested.length === 0) return
 
   // Lire les valeurs actuelles pour calculer le diff (audit log)
@@ -438,7 +450,11 @@ export async function updateSolutionByEditeur(
   }
   const champs = fields.nom !== undefined ? { ...fields, nom: fields.nom.trim() } : fields
 
-  const requested = Object.entries(champs).filter(([, v]) => v !== undefined)
+  // Seuls les champs du formulaire de l'espace éditeur : avant le 2026-11-26, une requête
+  // forgée pouvait écrire n'importe quelle colonne de sa fiche (avis de la rédaction,
+  // catégorie, `actif`…).
+  const requested = Object.entries(champs)
+    .filter(([k, v]) => v !== undefined && (CHAMPS_SOLUTION_MODIFIABLES as readonly string[]).includes(k))
   if (requested.length === 0) return
 
   // Lire valeurs actuelles pour audit

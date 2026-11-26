@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Plus, Pencil, Trash2, CheckCircle, RefreshCw, MessageSquare, AlertTriangle } from 'lucide-react'
 import { connectWithPsc } from '@/lib/auth/psc'
+import DemandeEmailApresAvis from '@/components/mon-compte/DemandeEmailApresAvis'
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000
 
@@ -24,6 +25,7 @@ export default function MesEvaluationsPage() {
   const searchParams = useSearchParams()
   const revalideOk = searchParams.get('revalide') === '1'
   const evaluationPubliee = searchParams.get('evaluation') === 'publiee'
+  const evaluationEnregistree = searchParams.get('evaluation') === 'enregistree'
   const lienErreur = searchParams.get('erreur')
   const [solutions, setSolutions] = useState<any[]>([])
   // map solution_id -> last_date_note
@@ -33,6 +35,8 @@ export default function MesEvaluationsPage() {
   const [loading, setLoading] = useState(true)
   const [confirmedId, setConfirmedId] = useState<string | null>(null)
   const [showPscBanner, setShowPscBanner] = useState(false)
+  // Compte sans adresse réelle (PSC sans email) : on lui propose d'en laisser une.
+  const [sansEmail, setSansEmail] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   useEffect(() => {
@@ -53,7 +57,7 @@ export default function MesEvaluationsPage() {
         .select('solution_id, last_date_note, statut')
         .eq('user_id', user.id),
       getEvaluationCompletionMap(user.id),
-      s.from('users').select('rpps').eq('id', user.id).single(),
+      s.from('users').select('rpps, email, contact_email').eq('id', user.id).single(),
     ]).then(([{ data: sus }, { data: evals }, complMap, { data: profil }]: [any, any, any, any]) => {
       setSolutions(sus || [])
 
@@ -68,6 +72,9 @@ export default function MesEvaluationsPage() {
       const hasRpps = !!(profil?.rpps)
       const hasPending = (evals || []).some((ev: any) => ev.statut === 'en_attente_psc')
       setShowPscBanner(!hasRpps && hasPending)
+      const adresseReelle = [profil?.contact_email, profil?.email]
+        .some((a: string | null | undefined) => !!a && !a.trim().toLowerCase().endsWith('@psc.sante.fr'))
+      setSansEmail(!!profil && !adresseReelle)
 
       setLoading(false)
     }).catch(() => setLoading(false))
@@ -95,6 +102,13 @@ export default function MesEvaluationsPage() {
           Votre évaluation a bien été publiée — merci pour votre contribution !
         </div>
       )}
+      {evaluationEnregistree && !sansEmail && (
+        <div className="flex items-center gap-2 text-green-700 bg-green-50 border border-green-200 rounded-xl px-4 py-3 mb-4 text-sm">
+          <CheckCircle className="w-4 h-4 shrink-0" />
+          Votre évaluation a bien été enregistrée — merci pour votre contribution !
+        </div>
+      )}
+      {sansEmail && <DemandeEmailApresAvis justeEvalue={evaluationEnregistree || evaluationPubliee} />}
       {revalideOk && (
         <div className="flex items-center gap-2 text-green-700 bg-green-50 border border-green-200 rounded-xl px-4 py-3 mb-4 text-sm">
           <CheckCircle className="w-4 h-4 shrink-0" />

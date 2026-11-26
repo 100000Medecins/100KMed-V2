@@ -12,6 +12,7 @@ import sgMail from '@sendgrid/mail'
 import { EMAIL_SENDER } from '@/lib/email/sender'
 import { datesUtilisationDeclarees } from '@/lib/duree-utilisation'
 import { DATE_MISE_EN_LIGNE, ecartAvisRenotes, type AvisAncienSite } from '@/lib/evaluations/notes-figees'
+import { verifyTurnstileToken } from '@/lib/turnstile'
 
 type ScoresRecord = Record<string, unknown>
 
@@ -668,9 +669,16 @@ export async function submitEvaluation(
   return { status: 'SUCCESS' }
 }
 
+const EMAIL_VALIDE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 /**
  * Soumet une évaluation pour un utilisateur anonyme (non connecté).
  * L'évaluation reste en attente jusqu'à vérification PSC.
+ *
+ * Formulaire public qui envoie un email à l'adresse saisie : sans contrôle, un robot pouvait
+ * s'en servir pour envoyer nos emails à n'importe qui et remplir la base d'évaluations en
+ * attente (vu le 2026-10-08). Depuis le 2026-11-26 : contrôle anti-robot Turnstile (comme
+ * l'inscription) et vérification des données avant toute écriture.
  */
 export async function submitEvaluationAnonyme(
   solutionId: string,
@@ -678,11 +686,27 @@ export async function submitEvaluationAnonyme(
   moyenne: number,
   emailTemp: string,
   dateDebut?: string | null,
-  dateFin?: string | null
-) {
+  dateFin?: string | null,
+  turnstileToken?: string | null
+): Promise<{ status: 'SUCCESS' } | { status: 'ERREUR'; message: string }> {
+  if (!(await verifyTurnstileToken(turnstileToken))) {
+    return { status: 'ERREUR', message: 'La vérification anti-robot a échoué. Merci de réessayer.' }
+  }
+  const emailNormalise = (emailTemp ?? '').toLowerCase().trim()
+  if (emailNormalise.length > 254 || !EMAIL_VALIDE.test(emailNormalise)) {
+    return { status: 'ERREUR', message: 'Veuillez saisir une adresse email valide.' }
+  }
+  if (!scores || typeof scores !== 'object' || Object.keys(scores).length > 300
+    || !Number.isFinite(moyenne) || moyenne < 0 || moyenne > 5) {
+    return { status: 'ERREUR', message: 'Évaluation incomplète. Merci de réessayer.' }
+  }
+
   const supabase = createServiceRoleClient()
+  const { data: solutionExiste } = await supabase.from('solutions').select('id').eq('id', solutionId).eq('actif', true).maybeSingle()
+  if (!solutionExiste) {
+    return { status: 'ERREUR', message: 'Ce logiciel est introuvable.' }
+  }
   const tokenVerification = randomUUID()
-  const emailNormalise = emailTemp.toLowerCase().trim()
 
   // Vérifier si une évaluation en attente existe déjà pour cet email + solution
   const { data: existing } = await supabase
@@ -742,7 +766,7 @@ export async function submitEvaluationAnonyme(
 
   sgMail.setApiKey(process.env.SENDGRID_API_KEY!)
   await sgMail.send({
-    to: emailTemp,
+    to: emailNormalise,
     from: EMAIL_SENDER,
     subject: sujet,
     html: contenuHtml,

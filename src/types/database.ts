@@ -2513,6 +2513,7 @@ export type Database = {
           densite_population: string | null
           editeur_id: string | null
           email: string | null
+          email_non_verifie: boolean
           gestion_accueil: string | null
           id: string
           is_actif: boolean | null
@@ -2543,6 +2544,7 @@ export type Database = {
           densite_population?: string | null
           editeur_id?: string | null
           email?: string | null
+          email_non_verifie?: boolean
           gestion_accueil?: string | null
           id: string
           is_actif?: boolean | null
@@ -2573,6 +2575,7 @@ export type Database = {
           densite_population?: string | null
           editeur_id?: string | null
           email?: string | null
+          email_non_verifie?: boolean
           gestion_accueil?: string | null
           id?: string
           is_actif?: boolean | null
@@ -2975,7 +2978,6 @@ export type Database = {
         }[]
       }
       annuaire_source: { Args: never; Returns: string }
-      check_auth_email_exists: { Args: { p_email: string }; Returns: boolean }
       search_articles: {
         Args: { max_results?: number; query: string }
         Returns: {
