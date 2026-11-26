@@ -5,6 +5,38 @@
 
 ---
 
+## [2026-11-26] — Correctifs de sécurité et email redemandé après un avis (sur `dev`, attend le SQL)
+
+Décisions de David du 26/11 : faire tous les correctifs de sécurité en attente ; redemander l'email après le dépôt d'un avis ; ne pas bloquer le contrôle CSRF PSC (sujet clos) ; sitemap clos ; projet Firebase à supprimer par David (copie complète déjà sur le NAS).
+
+- **Actions serveur qui écrivaient tout l'objet reçu** (trouvé en relisant le code) : une action serveur s'appelle sans passer par le formulaire, et le type TypeScript ne filtre rien à l'exécution.
+  - [user.ts](src/lib/actions/user.ts) `updateProfile` : `...userData` écrit par le service role → un compte pouvait s'écrire `rpps` (statut vérifié), `role`, `editeur_id`… Liste blanche des champs du profil ; `nom` / `prenom` verrouillés pour un compte PSC ; `contact_email` retiré (le changement d'adresse passe par le lien de confirmation).
+  - [admin-users.ts](src/lib/actions/admin-users.ts) `updateEditeurByUser` / `updateSolutionByEditeur` : un éditeur pouvait écrire n'importe quelle colonne de son éditeur ou de ses fiches (avis de la rédaction, catégorie, `actif`…). Listes blanches des champs de l'espace éditeur.
+  - [notifications.ts](src/lib/actions/notifications.ts) `updateNotificationPreferences` : l'objet reçu était étalé après `user_id` → préférences d'un autre compte modifiables. Seules les 4 cases booléennes passent, `user_id` en dernier.
+- **Évaluation anonyme** ([evaluation.ts](src/lib/actions/evaluation.ts), [page noter](src/app/solution/noter/[...slug]/page.tsx)) : Turnstile (même widget que l'inscription) sur l'étape email, vérifié côté serveur ; contrôle de l'adresse, des notes et du logiciel (actif) avant toute écriture ; message d'erreur affiché et widget réarmé.
+- **`checkEmailExists`** retirée (plus appelée nulle part). La fonction SQL `check_auth_email_exists` (SECURITY DEFINER, exécutable par `anon`) disait à n'importe quel visiteur si une adresse a un compte → supprimée par le SQL.
+- **Adresse saisie sans preuve** (observation du 12/11) : nouvelle colonne `users.email_non_verifie`, posée par `completeProfile` et la nouvelle demande d'email quand l'adresse est nouvelle pour le compte. Une adresse non vérifiée ne sert plus à rattacher des évaluations en attente (route PSC, `rattacherEvalsAnonymes`, via `adressesProuvees` dans [en-attente-psc.ts](src/lib/evaluations/en-attente-psc.ts)) et le compte sort de la liste « comptes vérifiés » de la relance PSC (l'évaluation reste relancée avec son lien). La marque tombe au clic d'un lien reçu à cette adresse : changement d'email confirmé, `email_change` Supabase, lien de l'évaluation (`parJeton`). Pas de rattrapage des comptes existants.
+- **Email redemandé après un avis** : encart [DemandeEmailApresAvis](src/components/mon-compte/DemandeEmailApresAvis.tsx) en tête de « Mes évaluations » pour un compte sans adresse réelle (« Merci pour votre avis ! » juste après un dépôt, `?evaluation=enregistree`), action `enregistrerEmailApresAvis` (même traitement que l'écran de complétion : fusion si l'adresse a déjà un compte, adresse de connexion alignée, profil complet si l'identité l'est). Mesure `apres_avis_view` / `apres_avis_success` dans `psc_session_events`. `/completer-profil` inchangé. Bandeau « Votre évaluation a bien été enregistrée » pour les autres comptes.
+- **Droits des 4 tables** (2ᵉ passage du 06/10), relevé du 26/11 : `anon` et `authenticated` avaient tous les droits de table ; trous confirmés — questionnaire de thèse insérable en « publié », revendication éditeur et proposition à statut libre, « solutions utilisées » sans limite. SQL donné à David (dépôt en attente seulement, plus d'écriture directe des revendications et propositions, « solutions utilisées » limitées à ce que fait le site).
+- SendGrid : clé du site restreinte par David ; vérifié (droits = envoi + statistiques, `403` sur contacts et clés, envoi bac à sable `200`) ; le site n'appelle que l'envoi.
+- Vérif : `tsc` OK, lint des fichiers touchés sans nouvelle erreur (les erreurs restantes de la page noter et de « Mes évaluations » sont antérieures), `npm run build` vert, routes inchangées. `src/types/database.ts` complété à la main (colonne, fonction retirée) en attendant la régénération. **Ordre** : le SQL (au moins la colonne) avant toute mise en ligne de ce code, `dev` compris (base partagée).
+- **27/11, après le SQL lancé par David** : colonne et politiques constatées en base, fonction absente ; types régénérés = fichier retouché (aucune différence). Compte de test temporaire (créé puis supprimé, rien ne reste) : 17 / 17 essais conformes par l'API publique (questionnaire « publié » refusé, dépôt en attente accepté, revendication et proposition directes refusées, « solution utilisée » limitée à « instanciée » / « ancienne », suppression directe refusée, fonction introuvable, RPPS et marque d'adresse non modifiables, lecture publique conservée). Sur `dev` (navigateur) : encart « Merci pour votre avis ! » → adresse enregistrée (`email`, `contact_email`, adresse de connexion), `email_non_verifie = true`, profil complet, mesure `apres_avis_view` / `apres_avis_success`, encart absent ensuite ; requête de profil forgée (`rpps`, `role`, `email_non_verifie`, `nom`) → seuls les champs du formulaire écrits, `nom` / `prenom` intacts pour un compte avec RPPS ; étape email de l'avis anonyme : widget Turnstile chargé, bouton bloqué sans jeton (un navigateur automatisé n'en obtient pas, comme l'inscription en production). Aucune erreur JavaScript.
+
+---
+
+## [2026-11-26] — « Publier » un article revalide la bonne adresse (en production) ; revue de la TODO
+
+- [admin.ts](src/lib/actions/admin.ts) `publishArticle` (bouton « Publier » du panneau réseaux sociaux) : relit le slug au moment de la mise à jour et revalide `/blog/<slug>` et l'accueil, au lieu de `/blog/<id>` (adresse inexistante) ; la page de l'article et l'aperçu blog de l'accueil pouvaient attendre jusqu'à 1 h. Build vert, fusion `dev` → `main` sans copie de travail (`e5c2022`), Vercel « Production » `success`.
+- Vérifications en base (lecture) :
+  - Relance PSC du 23/11 : les 5 comptes vérifiés (Mercier, Francis, Sidorkiewicz, Longépé, Pineau) ont bien été épargnés (toujours 3 relances, la dernière le 09/11) ; 110 relances parties, dont 102 quatrièmes et dernières.
+  - Contrôle CSRF de la connexion PSC (`state_check` depuis le 08/10) : `ok` 63, `absent` 420 (87 %), `different` 0 → bloquer refuserait près de 9 connexions sur 10 ; décision laissée à David (reco : ne pas bloquer).
+  - Entonnoir `/completer-profil` : 117 emails laissés sur 408 médecins passés par l'écran (29 %), 0 erreur ; les choix de notifications du 23/09 n'ont pas changé le taux (27-35 % des nouveaux comptes PSC par mois).
+  - 69 évaluations enregistrées depuis le SQL du 06/10 (vérification restée ouverte dans la TODO).
+  - `evaluations_firebase_backup` n'existe plus en base ni dans les types : suppression faite à une date non notée. Export local présent sur AzertyPC. Avant de supprimer le projet Firebase : il ne contient pas que les évaluations, et aucun export complet de l'original n'existe (signalé à David).
+- TODO : 9 éléments archivés dans [TODO-archive.md](TODO-archive.md) — faits (vidéo native, studio Instagram, Vercel Pro, `publishArticle`), abandonnés par David (ISNAR, Whydoc, prix et coordonnées des éditeurs, affichage des prix, info-bulle de la note globale).
+
+---
+
 ## [2026-11-26] — Wysor dupliqué dans IA Documentaires (logiciel « frontière »)
 
 Demande de David : Wysor, saisi dans IA Scribes, est aussi une IA documentaire. En attendant qu'une fiche puisse appartenir à deux catégories (réflexion en cours), copie de la fiche.

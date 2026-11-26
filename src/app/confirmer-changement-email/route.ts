@@ -47,8 +47,9 @@ export async function GET(request: NextRequest) {
   //    contact_email (l'email réellement affiché/utilisé côté profil, surtout pour les
   //    comptes PSC où le profil priorise contact_email). Les 3 alignés (auth + email +
   //    contact_email) → pas de champ « Email PSC » fantôme ni d'email périmé affiché.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (admin as any).from('users').update({ email: newEmail, contact_email: newEmail }).eq('id', uid)
+  //    Lien cliqué = boîte prouvée : l'adresse sert de nouveau au rattachement des avis en
+  //    attente (`email_non_verifie`, 2026-11-26).
+  await admin.from('users').update({ email: newEmail, contact_email: newEmail, email_non_verifie: false }).eq('id', uid)
 
   // 3) Email de courtoisie à l'ancienne adresse.
   if (oldEmail && oldEmail.toLowerCase() !== newEmail) {

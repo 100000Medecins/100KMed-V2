@@ -36,12 +36,19 @@ export async function updateNotificationPreferences(prefs: Partial<NotificationP
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Non authentifié')
 
+  // Seules les 4 cases, en booléens. Avant le 2026-11-26, l'objet reçu était étalé après
+  // `user_id` : une requête forgée pouvait viser les préférences d'un autre compte.
+  const cases: Record<string, boolean> = {}
+  for (const cle of ['relance_emails', 'marketing_emails', 'etudes_cliniques', 'questionnaires_these'] as const) {
+    if (typeof prefs?.[cle] === 'boolean') cases[cle] = prefs[cle]
+  }
+
   const admin = createServiceRoleClient()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (admin as any)
     .from('users_notification_preferences')
     .upsert(
-      { user_id: user.id, ...prefs, updated_at: new Date().toISOString() },
+      { ...cases, user_id: user.id, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' }
     )
 

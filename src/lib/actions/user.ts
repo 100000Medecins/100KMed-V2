@@ -13,7 +13,7 @@ import { logActivity, ACTIVITY_TYPES } from '@/lib/activity/log'
 import { verifyTurnstileToken } from '@/lib/turnstile'
 import sgMail from '@sendgrid/mail'
 import { EMAIL_SENDER } from '@/lib/email/sender'
-import { trouverEvaluationsEnAttente, rattacherEvaluationsEnAttente, estRattachee, assurerSuiviFinalise } from '@/lib/evaluations/en-attente-psc'
+import { trouverEvaluationsEnAttente, rattacherEvaluationsEnAttente, estRattachee, assurerSuiviFinalise, adressesProuvees } from '@/lib/evaluations/en-attente-psc'
 import sharp from 'sharp'
 
 /**
@@ -173,22 +173,6 @@ export async function getCurrentUserProfile() {
     .single()
 
   return data
-}
-
-/**
- * Vérifie si un email est déjà associé à un compte dans public.users.
- * Utilise le service role pour voir toutes les lignes (pas de filtrage RLS).
- * Note : expose intentionnellement l'existence d'un email (tradeoff UX accepté).
- */
-export async function checkEmailExists(email: string): Promise<boolean> {
-  const supabase = createServiceRoleClient()
-  // auth.users.email est stocké en minuscules par GoTrue, mais la RPC fait un match exact
-  // sensible à la casse. On normalise l'entrée pour éviter les faux « compte introuvable »
-  // quand l'utilisateur tape une casse différente (ex. mobile en auto-majuscule).
-  const normalized = email.trim().toLowerCase()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (supabase as any).rpc('check_auth_email_exists', { p_email: normalized })
-  return !!data
 }
 
 /**
@@ -401,50 +385,11 @@ export async function completeProfile(data: {
   if (!user) throw new Error('Non authentifié')
 
   const supabase = createServiceRoleClient()
+  const contactEmail = data.contact_email.trim()
+  const { data: actuel } = await supabase.from('users').select('email, contact_email').eq('id', user.id).single()
 
-  // Détection de conflit d'email : si l'utilisateur veut passer son email auth vers une
-  // adresse déjà utilisée par un autre compte (cas typique : compte PSC à email synthétique
-  // qui saisit son vrai email, déjà porté par un compte email/MDP) → proposer une fusion
-  // plutôt que d'échouer silencieusement sur le updateUserById plus bas.
-  // Le jeton de fusion n'est JAMAIS renvoyé au client : il est envoyé par email à l'adresse
-  // saisie. Recevoir le lien prouve la possession de la boîte — sans quoi n'importe qui
-  // pourrait initier la fusion du compte d'un tiers en tapant simplement son email.
-  if (user.email !== data.contact_email) {
-    const { data: conflicting } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', data.contact_email)
-      .neq('id', user.id)
-      .limit(1)
-    const conflictId = conflicting?.[0]?.id
-    if (conflictId) {
-      const fusionToken = generateFusionToken(user.id, conflictId)
-
-      const headersList = await headers()
-      const host = headersList.get('host') || 'www.100000medecins.org'
-      const proto = headersList.get('x-forwarded-proto') || 'https'
-      const siteUrl = `${proto}://${host}`
-      const linkBase = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || siteUrl
-      const lienFusion = `${linkBase}/fusionner-compte?token=${encodeURIComponent(fusionToken)}`
-
-      const emailContent = await buildEmail('fusion_comptes', { lien_fusion: lienFusion }, siteUrl)
-      if (!emailContent) throw new Error('Template email "fusion_comptes" introuvable')
-
-      sgMail.setApiKey(process.env.SENDGRID_API_KEY!)
-      try {
-        await sgMail.send({
-          to: data.contact_email,
-          from: EMAIL_SENDER,
-          subject: emailContent.sujet,
-          html: emailContent.html,
-        })
-      } catch {
-        throw new Error('Erreur lors de l\'envoi de l\'email de fusion.')
-      }
-
-      return { status: 'FUSION_EMAIL_SENT', email: data.contact_email }
-    }
-  }
+  const fusion = await proposerFusionSiAdressePrise(supabase, user.id, user.email, contactEmail)
+  if (fusion) return fusion
 
   const { error } = await supabase
     .from('users')
@@ -454,40 +399,167 @@ export async function completeProfile(data: {
       role: 'medecin',
       specialite: data.specialite,
       mode_exercice: data.mode_exercice,
-      contact_email: data.contact_email,
+      contact_email: contactEmail,
       // pseudo/portrait : ne sont écrasés que s'ils sont explicitement fournis
       // (l'écran de complétion ne les envoie plus — ils se règlent dans /mon-compte/profil)
       ...(data.pseudo !== undefined ? { pseudo: data.pseudo.trim() || null } : {}),
       ...(data.portrait !== undefined ? { portrait: data.portrait || null } : {}),
+      ...(adresseDejaConnue(contactEmail, user.email, actuel) ? {} : { email_non_verifie: true }),
       is_complete: true,
     })
     .eq('id', user.id)
 
   if (error) throw new Error(error.message)
 
-  // Mettre à jour l'email auth + mot de passe via admin (évite les problèmes
-  // de ré-authentification côté client pour les sessions PSC)
-  const authUpdates: Record<string, unknown> = {}
-  if (user.email !== data.contact_email) {
-    authUpdates.email = data.contact_email
-    authUpdates.email_confirm = true
-  }
-  if (data.password && data.password.length >= 6) {
-    authUpdates.password = data.password
-  }
-  if (Object.keys(authUpdates).length > 0) {
-    const { error: authError } = await supabase.auth.admin.updateUserById(user.id, authUpdates)
-    // users.email est l'adresse lue par TOUS les envois de masse (relances, newsletter,
-    // études, questionnaires) : sans cet alignement, un compte PSC qui a saisi son vrai
-    // email restait joignable uniquement sur psc-…@psc.sante.fr (cf. CHANGELOG 2026-09-24).
-    if (!authError && authUpdates.email) {
-      await supabase
-        .from('users')
-        .update({ email: data.contact_email.trim().toLowerCase() })
-        .eq('id', user.id)
-    }
+  await alignerAdresseDeConnexion(supabase, user.id, user.email, contactEmail, data.password)
+
+  return { status: 'SUCCESS' }
+}
+
+function memeAdresse(a: string | null | undefined, b: string | null | undefined): boolean {
+  return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+/**
+ * Adresse saisie déjà portée par le compte (adresse de connexion, `email` ou `contact_email`) :
+ * on garde alors son état vérifié / non vérifié. Une adresse nouvelle est marquée
+ * `email_non_verifie` : rien ne prouve que la boîte appartient au médecin, elle ne sert donc
+ * pas à lui rattacher les évaluations en attente déposées à cette adresse (un médecin pouvait
+ * s'attribuer l'avis en attente d'un confrère en saisissant son adresse, vu le 2026-11-12).
+ */
+function adresseDejaConnue(
+  adresse: string,
+  emailAuth: string | undefined,
+  actuel: { email: string | null; contact_email: string | null } | null,
+): boolean {
+  return memeAdresse(emailAuth, adresse) || memeAdresse(actuel?.email, adresse) || memeAdresse(actuel?.contact_email, adresse)
+}
+
+/**
+ * Détection de conflit d'email : si l'utilisateur veut passer son email auth vers une
+ * adresse déjà utilisée par un autre compte (cas typique : compte PSC à email synthétique
+ * qui saisit son vrai email, déjà porté par un compte email/MDP) → proposer une fusion
+ * plutôt que d'échouer silencieusement sur le updateUserById.
+ * Le jeton de fusion n'est JAMAIS renvoyé au client : il est envoyé par email à l'adresse
+ * saisie. Recevoir le lien prouve la possession de la boîte — sans quoi n'importe qui
+ * pourrait initier la fusion du compte d'un tiers en tapant simplement son email.
+ */
+async function proposerFusionSiAdressePrise(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  userId: string,
+  emailActuel: string | undefined,
+  adresse: string,
+): Promise<{ status: 'FUSION_EMAIL_SENT'; email: string } | null> {
+  if (emailActuel === adresse) return null
+  const { data: conflicting } = await supabase
+    .from('users')
+    .select('id')
+    .eq('email', adresse)
+    .neq('id', userId)
+    .limit(1)
+  const conflictId = conflicting?.[0]?.id
+  if (!conflictId) return null
+
+  const fusionToken = generateFusionToken(userId, conflictId)
+
+  const headersList = await headers()
+  const host = headersList.get('host') || 'www.100000medecins.org'
+  const proto = headersList.get('x-forwarded-proto') || 'https'
+  const siteUrl = `${proto}://${host}`
+  const linkBase = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || siteUrl
+  const lienFusion = `${linkBase}/fusionner-compte?token=${encodeURIComponent(fusionToken)}`
+
+  const emailContent = await buildEmail('fusion_comptes', { lien_fusion: lienFusion }, siteUrl)
+  if (!emailContent) throw new Error('Template email "fusion_comptes" introuvable')
+
+  sgMail.setApiKey(process.env.SENDGRID_API_KEY!)
+  try {
+    await sgMail.send({
+      to: adresse,
+      from: EMAIL_SENDER,
+      subject: emailContent.sujet,
+      html: emailContent.html,
+    })
+  } catch {
+    throw new Error('Erreur lors de l\'envoi de l\'email de fusion.')
   }
 
+  return { status: 'FUSION_EMAIL_SENT', email: adresse }
+}
+
+/**
+ * Mettre à jour l'email auth (+ mot de passe éventuel) via admin (évite les problèmes
+ * de ré-authentification côté client pour les sessions PSC), puis `users.email`.
+ */
+async function alignerAdresseDeConnexion(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  userId: string,
+  emailActuel: string | undefined,
+  adresse: string,
+  password?: string,
+): Promise<void> {
+  const authUpdates: { email?: string; email_confirm?: boolean; password?: string } = {}
+  if (emailActuel !== adresse) {
+    authUpdates.email = adresse
+    authUpdates.email_confirm = true
+  }
+  if (password && password.length >= 6) {
+    authUpdates.password = password
+  }
+  if (Object.keys(authUpdates).length === 0) return
+  const { error: authError } = await supabase.auth.admin.updateUserById(userId, authUpdates)
+  // users.email est l'adresse lue par TOUS les envois de masse (relances, newsletter,
+  // études, questionnaires) : sans cet alignement, un compte PSC qui a saisi son vrai
+  // email restait joignable uniquement sur psc-…@psc.sante.fr (cf. CHANGELOG 2026-09-24).
+  if (!authError && authUpdates.email) {
+    await supabase
+      .from('users')
+      .update({ email: adresse.toLowerCase() })
+      .eq('id', userId)
+  }
+}
+
+/**
+ * Email laissé après le dépôt d'un avis (« Mes évaluations »), par un médecin qui n'en avait
+ * pas donné : 7 sur 10 quittent `/completer-profil` sans le saisir (lecture du 26/11), David
+ * a choisi de le redemander à ce moment-là. Même traitement que l'écran de complétion pour
+ * l'adresse (fusion si elle appartient à un autre compte, adresse de connexion alignée,
+ * marquée non vérifiée) ; le profil passe « complet » si l'identité l'est déjà.
+ */
+export async function enregistrerEmailApresAvis(
+  adresseSaisie: string,
+): Promise<{ status: 'SUCCESS' } | { status: 'FUSION_EMAIL_SENT'; email: string } | { status: 'ERREUR'; message: string }> {
+  const authClient = await createServerClient()
+  const { data: { user } } = await authClient.auth.getUser()
+  if (!user) return { status: 'ERREUR', message: 'Votre session a expiré. Reconnectez-vous.' }
+
+  const adresse = (adresseSaisie ?? '').trim()
+  if (adresse.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse) || /@psc\.sante\.fr$/i.test(adresse)) {
+    return { status: 'ERREUR', message: 'Veuillez saisir une adresse email valide.' }
+  }
+
+  const supabase = createServiceRoleClient()
+  const { data: profil } = await supabase
+    .from('users')
+    .select('nom, prenom, specialite, mode_exercice, email, contact_email')
+    .eq('id', user.id)
+    .single()
+
+  const fusion = await proposerFusionSiAdressePrise(supabase, user.id, user.email, adresse)
+  if (fusion) return fusion
+
+  const identiteComplete = !!(profil?.nom && profil?.prenom && profil?.specialite && profil?.mode_exercice)
+  const { error } = await supabase
+    .from('users')
+    .update({
+      contact_email: adresse,
+      ...(adresseDejaConnue(adresse, user.email, profil) ? {} : { email_non_verifie: true }),
+      ...(identiteComplete ? { is_complete: true } : {}),
+    })
+    .eq('id', user.id)
+  if (error) return { status: 'ERREUR', message: 'Une erreur est survenue. Veuillez réessayer.' }
+
+  await alignerAdresseDeConnexion(supabase, user.id, user.email, adresse)
   return { status: 'SUCCESS' }
 }
 
@@ -498,6 +570,9 @@ const COMPLETER_PROFIL_STEPS = [
   'completer_success',
   'completer_fusion',
   'completer_error',
+  // Demande d'email après un avis (« Mes évaluations », 2026-11-26)
+  'apres_avis_view',
+  'apres_avis_success',
 ] as const
 export type CompleterProfilStep = (typeof COMPLETER_PROFIL_STEPS)[number]
 
@@ -685,6 +760,13 @@ export async function createEditeurClaim(params: {
   return { error: null }
 }
 
+/** Colonnes de `users` que `updateProfile` accepte (liste blanche, cf. la fonction). */
+const CHAMPS_PROFIL_MODIFIABLES = [
+  'nom', 'prenom', 'pseudo', 'annee_naissance', 'specialite', 'specialite_secondaire',
+  'mode_exercice', 'mode_exercice_secondaire', 'densite_population', 'niveau_outils_numeriques',
+  'gestion_accueil', 'contact_telephone', 'contact_adresse', 'contact_cp', 'contact_ville', 'contact_pays',
+] as const
+
 /**
  * Met à jour le profil utilisateur.
  * Remplace : mutation updateUser
@@ -701,7 +783,6 @@ export async function updateProfile(userData: {
   densite_population?: string
   niveau_outils_numeriques?: string
   gestion_accueil?: string
-  contact_email?: string
   contact_telephone?: string
   contact_adresse?: string
   contact_cp?: string
@@ -718,18 +799,15 @@ export async function updateProfile(userData: {
   // Service role pour bypasser le RLS sur toutes les opérations suivantes
   const supabase = createServiceRoleClient()
 
-  // Vérifier l'unicité du contact_email (service role — voit toutes les lignes)
-  if (userData.contact_email) {
-    const { data: existingUser } = await supabase
-      .from('users')
-      .select('id')
-      .eq('contact_email', userData.contact_email)
-      .neq('id', user.id)
-      .single()
-
-    if (existingUser) {
-      return { status: 'EMAIL_DOUBLON', message: 'Cet email est déjà utilisé' }
-    }
+  // Seuls les champs du formulaire de profil passent. Avant le 2026-11-26, tout l'objet reçu
+  // était écrit tel quel par le service role : une requête forgée (une action serveur
+  // s'appelle sans passer par le formulaire) pouvait poser `rpps`, `role`, `editeur_id`…
+  // L'adresse email ne se change pas ici : lien de confirmation (`/confirmer-changement-email`).
+  const { data: actuel } = await supabase.from('users').select('rpps').eq('id', user.id).maybeSingle()
+  const verrouillesPsc = actuel?.rpps ? new Set(['nom', 'prenom']) : new Set<string>()
+  const champs: Record<string, unknown> = {}
+  for (const cle of CHAMPS_PROFIL_MODIFIABLES) {
+    if (cle in userData && !verrouillesPsc.has(cle)) champs[cle] = userData[cle]
   }
 
   const requiredFields = ['nom', 'prenom', 'specialite', 'mode_exercice']
@@ -742,7 +820,7 @@ export async function updateProfile(userData: {
   const upsertData = {
     id: user.id,
     email: user.email ?? '',
-    ...userData,
+    ...champs,
     is_complete: isComplete,
   }
 
@@ -1166,14 +1244,15 @@ export async function rattacherEvalsAnonymes(): Promise<number> {
   const adminSupabase = createServiceRoleClient()
   const { data: profileRow } = await adminSupabase
     .from('users')
-    .select('rpps, email, contact_email')
+    .select('rpps, email, contact_email, email_non_verifie')
     .eq('id', user.id)
     .single()
 
   // Mêmes adresses que la relance PSC, qui ne relance plus un compte vérifié en comptant
-  // sur ce rattachement à sa prochaine connexion.
+  // sur ce rattachement à sa prochaine connexion. Adresse non vérifiée : aucune (l'adresse
+  // de connexion est alors celle saisie sans preuve, cf. `adressesProuvees`).
   const pendingEvals = await trouverEvaluationsEnAttente(adminSupabase, {
-    adresses: [user.email, profileRow?.email, profileRow?.contact_email],
+    adresses: profileRow?.email_non_verifie ? [] : adressesProuvees(profileRow ?? null, user.email),
   })
   if (pendingEvals.length === 0) return 0
 

@@ -11,6 +11,7 @@ import { submitEvaluation, submitEvaluationAnonyme, saveDraftEvaluation } from '
 import { Star, ChevronDown, ChevronRight, ArrowLeft, ArrowRight, SkipForward, Mail, CheckCircle } from 'lucide-react'
 import { getCritereLabel, SCORES_META_KEYS } from '@/lib/constants/criteres'
 import AcronymText from '@/components/AcronymText'
+import TurnstileWidget, { type TurnstileHandle } from '@/components/ui/TurnstileWidget'
 
 interface PageProps {
   params: Promise<{ slug: string[] }>
@@ -297,6 +298,10 @@ export default function NoterPage(props: PageProps) {
   const [currentStep, setCurrentStep] = useState(1)
   const [emailAnonyme, setEmailAnonyme] = useState('')
   const [emailError, setEmailError] = useState<string | null>(null)
+  // Contrôle anti-robot de l'étape email (anonymes) : jeton à usage unique, réarmé après un échec.
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const turnstileRef = useRef<TurnstileHandle>(null)
+  const turnstileActif = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
   const [submitted, setSubmitted] = useState(false)
   const [sectionsDB, setSectionsDB] = useState<DetailSection[]>([])
   const [questionnaireLoaded, setQuestionnaireLoaded] = useState(false)
@@ -565,7 +570,9 @@ export default function NoterPage(props: PageProps) {
     // pour ne pas dépendre uniquement du router.push — la route /mon-compte est protégée et
     // rendue côté serveur, donc peut tarder. La confirmation = l'arrivée sur « Mes évaluations ».
     setSubmitting(false)
-    router.push('/mon-compte/mes-evaluations')
+    // `evaluation=enregistree` : « Mes évaluations » propose alors de laisser son email
+    // à qui n'en a pas encore donné (décision de David du 26/11).
+    router.push('/mon-compte/mes-evaluations?evaluation=enregistree')
   }
 
   const handleSubmitAnonyme = async () => {
@@ -578,21 +585,35 @@ export default function NoterPage(props: PageProps) {
       return
     }
 
+    if (turnstileActif && !turnstileToken) {
+      setEmailError('Merci de patienter pendant la vérification anti-robot.')
+      return
+    }
+
     setSubmitting(true)
     try {
-      await submitEvaluationAnonyme(
+      const resultat = await submitEvaluationAnonyme(
         solution.id,
         buildFinalScores(),
         buildMoyenne(),
         emailAnonyme.trim(),
         dateDebut || null,
-        plusUtilise ? (dateFin || null) : null
+        plusUtilise ? (dateFin || null) : null,
+        turnstileToken || null
       )
+      if (resultat.status === 'ERREUR') {
+        setEmailError(resultat.message)
+        setTurnstileToken('')
+        turnstileRef.current?.reset()
+        return
+      }
       setSubmitted(true)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {
       console.error('Erreur soumission anonyme:', err)
       setEmailError('Une erreur est survenue. Veuillez réessayer.')
+      setTurnstileToken('')
+      turnstileRef.current?.reset()
     } finally {
       setSubmitting(false)
     }
@@ -914,13 +935,15 @@ export default function NoterPage(props: PageProps) {
                 <div className="bg-surface-light rounded-xl p-3 text-xs text-gray-500">
                   Votre email ne sera pas affiché publiquement. Il est uniquement utilisé pour envoyer le lien de vérification.
                 </div>
+
+                <TurnstileWidget ref={turnstileRef} onVerify={setTurnstileToken} />
               </div>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
                 <Button
                   variant="primary"
                   onClick={handleSubmitAnonyme}
-                  className={`w-full sm:w-auto sm:order-2 ${submitting ? 'opacity-50 pointer-events-none' : ''}`}
+                  className={`w-full sm:w-auto sm:order-2 ${submitting || (turnstileActif && !turnstileToken) ? 'opacity-50 pointer-events-none' : ''}`}
                 >
                   <span className="flex items-center justify-center gap-2">
                     {submitting ? 'Envoi en cours...' : 'Recevoir mon lien de vérification'}

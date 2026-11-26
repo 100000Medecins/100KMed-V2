@@ -10,7 +10,7 @@ import { logActivity, ACTIVITY_TYPES } from '@/lib/activity/log'
 import { enregistrerIdentitePsc } from '@/lib/annuaire/identite-psc'
 import {
   trouverEvaluationsEnAttente, rattacherEvaluationsEnAttente, estRattachee, assurerSuiviFinalise,
-  type EvaluationEnAttente,
+  adressesProuvees, type EvaluationEnAttente,
 } from '@/lib/evaluations/en-attente-psc'
 
 function extractSpecialiteCode(userInfo: Record<string, unknown>): string | null {
@@ -435,15 +435,17 @@ export async function GET(request: Request) {
     //    Avant le 2026-11-12 : première piste fructueuse seulement (les autres évaluations
     //    à la même adresse restaient en attente), et échec silencieux quand le compte avait
     //    déjà un avis sur le logiciel, tout en annonçant « évaluation publiée ».
+    //    Depuis le 2026-11-26, l'adresse du compte n'est utilisée que si elle est vérifiée
+    //    (`adressesProuvees`) ; l'email transmis par PSC l'est toujours.
     const { data: userProfile } = userId
-      ? await supabaseAdmin.from('users').select('email, contact_email').eq('id', userId).single()
+      ? await supabaseAdmin.from('users').select('email, contact_email, email_non_verifie').eq('id', userId).single()
       : { data: null }
     let evalsALier: EvaluationEnAttente[] = []
     if (userId) {
       try {
         evalsALier = await trouverEvaluationsEnAttente(supabaseAdmin, {
           jeton: verificationToken,
-          adresses: [email, userProfile?.email, userProfile?.contact_email],
+          adresses: adressesProuvees(userProfile, email),
         })
       } catch (e) {
         // Jamais bloquant pour la connexion : le rattachement sera retenté au chargement du profil.
@@ -457,6 +459,15 @@ export async function GET(request: Request) {
       await supabaseAdmin.from('users')
         .update({ contact_email: emailTempTrouve })
         .eq('id', userId)
+    }
+
+    // Lien reçu à l'adresse non vérifiée du compte : la boîte est désormais prouvée.
+    if (userId && userProfile?.email_non_verifie) {
+      const adresseCompte = (userProfile.contact_email || userProfile.email || '').trim().toLowerCase()
+      const prouvee = evalsALier.some((ev) => ev.parJeton && ev.email_temp?.trim().toLowerCase() === adresseCompte)
+      if (adresseCompte && prouvee) {
+        await supabaseAdmin.from('users').update({ email_non_verifie: false }).eq('id', userId)
+      }
     }
 
     // Publier les évaluations trouvées (l'identité vient d'être vérifiée par PSC)
