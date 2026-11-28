@@ -5,6 +5,15 @@
 
 ---
 
+## [2026-11-28] — Images de la signature de courriel servies de nouveau (en production)
+
+Demande de David : `https://www.100000medecins.org/images/Fontarabie/CSF-MG.gif` (image de sa signature de courriel) renvoyait 404 depuis le passage au nouveau site.
+
+- [public/images/Fontarabie/](public/images/Fontarabie/) : les 4 GIF du dossier de l'ancien site (`CSF.gif`, `CSF-MG.gif`, `CSF-IDE.gif`, `CSF-SF.gif`), repris à l'identique de `Documents\backup-www-gandi\htdocs\images\Fontarabie` (les deux autres copies dans `Downloads` sont identiques). Fichiers servis tels quels, sans redirection. `CSF-Ortho.gif` (dossier `SISA Fontarabie\Visuels\Site`) n'était pas sur l'ancien site : pas ajouté.
+- Commit `51c8dcb` sur `dev`, reporté sur `main` sans copie de travail (`256cf1e`, seules les 4 images ajoutées à `main`), Vercel « Production » `success`. Sur `www` : les 4 adresses répondent `200`, `image/gif`, aucune redirection, contenu identique aux originaux (SHA-256).
+
+---
+
 ## [2026-11-28] — Blog : taille choisie avant « Rédiger maintenant », réécriture plus courte / plus longue (en production)
 
 Demande de David : choisir la taille avant « Rédiger maintenant » (jusqu'ici seulement par « Ouvrir le formulaire ») et pouvoir réécrire un article déjà rédigé en plus long ou plus court.
@@ -18,11 +27,23 @@ Demande de David : choisir la taille avant « Rédiger maintenant » (jusqu'ici 
 
 ---
 
-## [2026-11-28] — Annuaire : durées de conservation promises par la charte (identité PSC, sauvegardes) ; données de médecins dans le dépôt public
+## [2026-11-28] — Annuaire : durées de conservation promises par la charte (fiche, identité PSC, sauvegardes) ; données de médecins dans le dépôt public
 
-Décisions de David du 28/11 sur les 4 points de la revue des CGU et de la charte ([note](docs/2026-11-19-annuaire-cgu-charte.md)) : identité PSC sans compte ni fiche effacée à 36 mois ; promesse « masquer sa position sur la carte » retirée (déjà fait dans `charte.html`) ; archives de sauvegarde limitées à 12 mois ; règles d'usage acceptées dans l'application.
+Décisions de David du 28/11 sur les 4 points de la revue des CGU et de la charte ([note](docs/2026-11-19-annuaire-cgu-charte.md)) : identité PSC sans compte ni fiche effacée à 36 mois ; promesse « masquer sa position sur la carte » retirée (déjà fait dans `charte.html`) ; archives de sauvegarde limitées à 12 mois ; règles d'usage acceptées dans l'application. Puis accord sur la proposition « fiche masquée à 24 mois, effacée à 36, avec e-mail préalable ».
 
-### Identité PSC effacée 36 mois après la dernière connexion (sur `dev`, pas en production)
+### Fiche masquée à 24 mois sans connexion, effacée à 36 (sur `dev`, pas en production)
+- **SQL lancé par David** : 3 colonnes sur `fiches_annuaire` (`inactivite_avis_masquage_le`, `inactivite_masquee_le`, `inactivite_avis_effacement_le`) ; déclencheur `annuaire_horodater_fiche` retouché : une mise à jour qui pose une de ces dates (écriture de la purge) garde `mise_a_jour`, sinon l'e-mail ou le masquage remettait le compteur à zéro. 3 colonnes et non 2 comme proposé : le masquage doit aussi être reconnu par le déclencheur. Constaté en base, types régénérés (seule différence : les 3 colonnes).
+- [purge-fiches.ts](src/lib/annuaire/purge-fiches.ts) `purgerFichesInactives`, appelée par la purge hebdomadaire avant celle des identités ([purge-donnees](src/app/api/cron/purge-donnees/route.ts), clés `fiches_avis_masquage`, `fiches_masquees`, `fiches_avis_effacement`, `fiches_effacees`, `fiches_erreurs`) :
+  - connexion = dernière connexion PSC (site ou application) ou dernier enregistrement de la fiche ;
+  - e-mail 30 jours avant le masquage (fiche publiée) et 30 jours avant l'effacement, à l'adresse d'un compte lié si elle n'est ni fictive (`psc-…`) ni marquée non vérifiée ; un e-mail ne vaut que s'il est postérieur à la dernière connexion ; tant qu'il n'est pas parti, rien n'est masqué ni effacé ; sans adresse, l'étape a lieu à sa date ;
+  - masquage = `publiee = false` (accord effacé par le déclencheur : republier vaut nouvel accord) ; effacement = fiche (portable, compétences en cascade) et propositions en attente, seulement une fois la fiche hors ligne ; conditions reprises à l'écriture (fiche enregistrée entre-temps : rien).
+- E-mails : [avis-inactivite.ts](src/lib/annuaire/avis-inactivite.ts) (SendGrid, modèles `annuaire_inactivite_masquage` / `annuaire_inactivite_effacement`, variables `{{salutation}}`, `{{date}}`, `{{lien_fiche}}` → `/mon-compte/annuaire`), listés dans Admin → Emails (relecture, envoi de test). Modèles à verser par [verser-modeles-annuaire-inactivite.ts](scripts/verser-modeles-annuaire-inactivite.ts) (n'écrase jamais) — **versés le 29/11 avec l'accord de David** (`--execute`, relecture du script OK, relu en base : libellé « Annuaire des confrères », variables présentes, `master_layout` avec `{{contenu}}`). Sans modèle, l'e-mail échouerait, la fiche ne serait pas masquée et l'erreur sortirait dans la réponse du cron.
+- Cron toujours non gaté par `crons_routiniers_actifs` : ses e-mails sont les préavis promis, les couper repousserait les effacements.
+- **Essai** sur la base commune (7 fiches fictives `999000002xx`, comptes `example.com`, date simulée de 22 à 36 mois, envoi factice, passage limité aux RPPS fictifs), **30 / 30** : rien à 22 mois ; envoi en panne → rien d'enregistré ; e-mail de masquage aux 2 adresses vérifiées, date annoncée = envoi + 30 jours, `mise_a_jour` inchangée ; à 24 mois les 3 fiches sans adresse utilisable (sans compte, non vérifiée, fictive) masquées, accord effacé, la fiche prévenue attend ses 30 jours puis est masquée ; fiche reconnectée après l'e-mail : rien ; 2ᵉ passage : rien ; e-mails d'effacement ; à 36 mois les 4 sans adresse effacées, les 2 prévenues 30 jours après (portable, compétences, proposition effacés) ; un enregistrement ordinaire fait avancer `mise_a_jour` et garde l'accord ; 2 vraies fiches identiques avant / après. Tout effacé, relu (6 identités, 2 fiches, 330 compétences).
+- `tsc`, lint des fichiers touchés, `npm run build` (routes inchangées).
+
+### Identité PSC effacée 36 mois après la dernière connexion (en production le 28/11)
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`fbb8d4f`, arbre identique à `dev`), Vercel « Production » `success` ; route de purge protégée (`401` sans secret), non déclenchée à la main : premier passage au cron hebdomadaire. Aucune identité concernée avant le 15/11/2029 (6 identités, 5 sans compte, 0 candidate).
 - [purge-identites.ts](src/lib/annuaire/purge-identites.ts) `purgerIdentitesSansCompteNiFiche`, appelée par la purge hebdomadaire ([purge-donnees](src/app/api/cron/purge-donnees/route.ts), nouvelle clé `identites_psc_sans_compte_ni_fiche` dans la réponse) : identités sans compte (`user_id` vide) ni fiche, `derniere_connexion_psc` de plus de 36 mois ; conditions reprises dans la suppression (une identité rattachée ou reconnectée entre-temps reste) ; lots de 200, 1 000 au plus par passage. Cascade relevée en base : lignes du journal des affichages effacées, proposition en attente gardée sans auteur (`SET NULL`). Identités liées à un compte : suivent le compte (cascade existante) ; avec fiche : suivent la fiche.
 - **Essai** sur la base commune (identités fictives `999000001xx` datées de 2020, compte `example.com` ; aucune vraie identité de plus de 36 mois, la plus ancienne date du 15/11/2026), **11 / 11** : sans compte ni fiche effacée ; avec fiche, avec compte, connectée le jour même gardées ; fiche intacte ; journal effacé ; proposition sans auteur ; 2ᵉ passage : 0 ; 6 vraies identités intactes. Tout effacé, relu (6 identités, 2 fiches, 330 compétences).
 - `tsc`, lint des 2 fichiers, `npm run build` (route `ƒ /api/cron/purge-donnees`).

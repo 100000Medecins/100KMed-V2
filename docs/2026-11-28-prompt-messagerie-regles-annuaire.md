@@ -46,5 +46,8 @@ Durées désormais fixées par la charte du site (décisions de David des 05/10 
   tant que la personne a un compte sur le site ou une fiche ; sinon, **effacée 36 mois après sa dernière
   connexion PSC** (programmé sur le site le 28/11, purge hebdomadaire).
 - **Fiche d'un professionnel qui ne se connecte plus** : masquée après 24 mois sans connexion, effacée après
-  36, avec un e-mail préalable si le site connaît son adresse (pas encore programmé sur le site).
+  36, avec un e-mail 30 jours avant chaque étape si le site connaît son adresse (programmé sur le site le 28/11).
+  « Connexion » = connexion PSC au site **ou à l'application** (la session de l'application compte), ou
+  enregistrement de la fiche. Un professionnel de l'application sans compte sur le site n'a pas d'e-mail : sa
+  fiche est masquée puis effacée à la date. Masquer = dépublier : il faut recocher « publier » (nouvel accord).
 - Copies de sauvegarde de la base du site : 12 mois au plus.

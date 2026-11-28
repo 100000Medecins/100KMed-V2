@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { ilYA, purgerIdentitesSansCompteNiFiche } from '@/lib/annuaire/purge-identites'
+import { purgerFichesInactives } from '@/lib/annuaire/purge-fiches'
+import { envoyeurAvisInactivite } from '@/lib/annuaire/avis-inactivite'
 
 /**
  * Purge hebdomadaire des données à durée de conservation limitée, telles qu'annoncées
@@ -8,12 +10,15 @@ import { ilYA, purgerIdentitesSansCompteNiFiche } from '@/lib/annuaire/purge-ide
  *  - journaux techniques (psc_session_events, activity_log) : 12 mois ;
  *  - journal des affichages de portables de l'annuaire (annuaire_affichages_portables) : 12 mois ;
  *  - trace des comptes supprimés (compte_suppressions : nom, prénom, spécialité, motif) : 3 ans ;
+ *  - fiche d'annuaire sans connexion : masquée à 24 mois, effacée à 36, e-mail 30 jours avant
+ *    chaque étape (charte de l'annuaire, décision de David du 2026-11-28) ;
  *  - identité PSC sans compte ni fiche d'annuaire (identites_psc) : 36 mois après la dernière
  *    connexion PSC (charte de l'annuaire, décision de David du 2026-11-28).
  * Si ces durées changent, mettre à jour la charte en même temps.
  *
- * Non gaté par `crons_routiniers_actifs` : ce drapeau coupe les emails aux utilisateurs,
- * ce cron n'en envoie aucun.
+ * Non gaté par `crons_routiniers_actifs` : ce drapeau coupe les envois automatiques aux
+ * utilisateurs ; les seuls e-mails de ce cron sont les préavis promis par la charte, et sans eux
+ * la fiche n'est ni masquée ni effacée (couper le drapeau repousserait les effacements).
  */
 
 export const dynamic = 'force-dynamic'
@@ -49,6 +54,15 @@ export async function GET(req: NextRequest) {
       .lt(colonne, ilYA(mois))
     resultats[table] = error ? `erreur : ${error.message}` : (count ?? 0)
   }
+
+  // Les fiches d'abord : une identité dont la fiche vient d'être effacée part au même passage
+  const fiches = await purgerFichesInactives(supabase, envoyeurAvisInactivite(new URL(req.url).origin))
+  resultats.fiches_avis_masquage = fiches.avis_masquage
+  resultats.fiches_masquees = fiches.masquees
+  resultats.fiches_avis_effacement = fiches.avis_effacement
+  resultats.fiches_effacees = fiches.effacees
+  if (fiches.erreurs.length) resultats.fiches_erreurs = fiches.erreurs.join(' ; ')
+
   resultats.identites_psc_sans_compte_ni_fiche = await purgerIdentitesSansCompteNiFiche(supabase)
 
   const enErreur = Object.values(resultats).some((v) => typeof v === 'string')

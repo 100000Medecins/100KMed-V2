@@ -54,6 +54,8 @@ const SAMPLE_VARS: Record<string, Record<string, string>> = {
   bac_a_sable: {
     nom: 'Dr. DUPONT', prenom: 'Dr. DUPONT', lien_1clic: '#',
   },
+  annuaire_inactivite_masquage: { salutation: 'Bonjour Marie Dupont,', date: '15 mars 2029', lien_fiche: '#' },
+  annuaire_inactivite_effacement: { salutation: 'Bonjour Marie Dupont,', date: '15 mars 2030', lien_fiche: '#' },
 }
 
 export async function POST(req: NextRequest) {
