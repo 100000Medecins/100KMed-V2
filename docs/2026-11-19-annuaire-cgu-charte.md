@@ -61,8 +61,7 @@ le 05/10 (relu le 19/11 : mêmes dates).
 - Fiche **masquée à 24 mois** sans connexion, **effacée à 36**, avec e-mail préalable : **fait** le 28/11 (accord
   de David, purge hebdomadaire, [purge-fiches.ts](../src/lib/annuaire/purge-fiches.ts)). « Connexion » = connexion
   PSC au site ou à l'application, ou enregistrement de la fiche ; e-mail 30 jours avant chaque étape à l'adresse
-  vérifiée du compte ; masquer = dépublier (republier vaut nouvel accord). Reste à verser les 2 modèles d'e-mail
-  (TODO).
+  vérifiée du compte ; masquer = dépublier (republier vaut nouvel accord). Modèles d'e-mail versés le 29/11.
 - Identité PSC effacée à 36 mois (point 1) : **fait** le 28/11.
 - Sauvegardes limitées à 12 mois (point 3) : **fait** pour les archives du script le 28/11. Restent d'autres
   copies hors du script (`backups/` des scripts de correction, `firebase-final-backup/`, `docs/backup-fix-*.json`,
