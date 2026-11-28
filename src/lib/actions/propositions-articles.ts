@@ -14,7 +14,8 @@ import { redirect } from 'next/navigation'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { assertAdminOuContenu } from '@/lib/auth/admin-guard'
 import { creerLotPropositions } from '@/lib/propositions-articles'
-import { genererArticle, type LongueurArticle } from '@/lib/ai/article'
+import { genererArticle } from '@/lib/ai/article'
+import { estLongueurArticle } from '@/lib/longueurs-article'
 import type { SourceActu } from '@/lib/ai/propositions-sujets'
 
 function slugify(text: string): string {
@@ -97,8 +98,15 @@ export async function ecarterProposition(id: string): Promise<{ error?: string }
  * Rédige l'article immédiatement et crée le brouillon, puis ouvre l'éditeur.
  * L'autre chemin — « Ouvrir le formulaire » — est un simple lien qui pré-remplit
  * le brief sans rien écrire.
+ *
+ * `longueur` : taille choisie sur la carte ; une valeur absente ou inconnue
+ * (l'action peut être appelée avec n'importe quel argument) retombe sur celle
+ * que l'IA a proposée.
  */
-export async function redigerMaintenant(id: string): Promise<{ error?: string } | void> {
+export async function redigerMaintenant(
+  id: string,
+  longueur?: string
+): Promise<{ error?: string } | void> {
   await assertAdminOuContenu()
   const supabase = createServiceRoleClient()
 
@@ -120,7 +128,11 @@ export async function redigerMaintenant(id: string): Promise<{ error?: string } 
     (proposition.sources ?? []) as unknown as SourceActu[]
   )
 
-  const resultat = await genererArticle(brief, proposition.longueur as LongueurArticle)
+  const longueurRetenue = estLongueurArticle(longueur)
+    ? longueur
+    : estLongueurArticle(proposition.longueur) ? proposition.longueur : 'article'
+
+  const resultat = await genererArticle(brief, longueurRetenue)
   if (!resultat.ok) return { error: resultat.error }
 
   const articleId = randomUUID()

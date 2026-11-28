@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server'
-import { genererArticle, type LongueurArticle } from '@/lib/ai/article'
+import { genererArticle } from '@/lib/ai/article'
 import { estAdminOuContenu } from '@/lib/auth/admin-guard'
+import { estLongueurArticle } from '@/lib/longueurs-article'
 
 export async function POST(req: Request) {
   if (!(await estAdminOuContenu())) {
     return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
   }
 
-  const { sujet, longueur = 'article' } = await req.json()
+  const { sujet, longueur } = await req.json()
 
-  const resultat = await genererArticle(sujet, longueur as LongueurArticle)
+  const resultat = await genererArticle(sujet, estLongueurArticle(longueur) ? longueur : 'article')
 
   if (!resultat.ok) {
     // « Sujet manquant » est une erreur de requête, le reste vient du modèle ou de la config.

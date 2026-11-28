@@ -13,12 +13,7 @@ import {
   regenererPropositions,
 } from '@/lib/actions/propositions-articles'
 import type { PropositionArticle } from '@/lib/propositions-articles'
-
-const LONGUEUR_LABELS: Record<string, string> = {
-  breve: 'Brève',
-  article: 'Article',
-  dossier: 'Dossier',
-}
+import { LONGUEURS_ARTICLE, estLongueurArticle, type LongueurArticle } from '@/lib/longueurs-article'
 
 interface Props {
   propositions: PropositionArticle[]
@@ -30,6 +25,10 @@ export default function PropositionsArticlesPanel({ propositions }: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [cadrageOuvert, setCadrageOuvert] = useState(false)
   const [cadrage, setCadrage] = useState('')
+  // Taille choisie par sujet ; à défaut, celle que l'IA a proposée.
+  const [longueursChoisies, setLongueursChoisies] = useState<Record<string, LongueurArticle>>({})
+  const longueurDe = (p: PropositionArticle): LongueurArticle =>
+    longueursChoisies[p.id] ?? (estLongueurArticle(p.longueur) ? p.longueur : 'article')
 
   function lancer(cle: string, action: () => Promise<{ error?: string } | void>) {
     setErreur(null)
@@ -130,9 +129,6 @@ export default function PropositionsArticlesPanel({ propositions }: Props) {
                 <Badge variant={p.type === 'actu' ? 'warning' : 'neutral'} size="sm">
                   {p.type === 'actu' ? 'Actualité' : 'Dossier'}
                 </Badge>
-                <Badge variant="neutral" size="sm">
-                  {LONGUEUR_LABELS[p.longueur] ?? p.longueur}
-                </Badge>
                 {p.cadrage && (
                   <Badge variant="info" size="sm" title={p.cadrage}>
                     Cadré
@@ -161,17 +157,37 @@ export default function PropositionsArticlesPanel({ propositions }: Props) {
               )}
 
               <div className="flex flex-wrap items-center gap-2 mt-4">
+                <span className="text-xs text-gray-500">Taille</span>
+                <div className="flex gap-1 p-1 border border-gray-200 rounded-button" role="group" aria-label="Taille de l'article">
+                  {LONGUEURS_ARTICLE.map((opt) => (
+                    <Button
+                      key={opt.value}
+                      type="button"
+                      size="sm"
+                      variant={longueurDe(p) === opt.value ? 'secondary' : 'ghost'}
+                      aria-pressed={longueurDe(p) === opt.value}
+                      title={`${opt.hint}${opt.value === p.longueur ? ' — taille proposée' : ''}`}
+                      onClick={() => setLongueursChoisies((l) => ({ ...l, [p.id]: opt.value }))}
+                      disabled={isPending}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mt-3">
                 <Button
                   type="button"
                   size="sm"
                   leftIcon={<Sparkles className="w-3.5 h-3.5" />}
-                  onClick={() => lancer(p.id, () => redigerMaintenant(p.id))}
+                  onClick={() => lancer(p.id, () => redigerMaintenant(p.id, longueurDe(p)))}
                   loading={isPending && actionEnCours === p.id}
                   disabled={isPending}
                 >
                   Rédiger maintenant
                 </Button>
-                <Link href={`/admin/blog/nouveau?proposition=${p.id}`}>
+                <Link href={`/admin/blog/nouveau?proposition=${p.id}&longueur=${longueurDe(p)}`}>
                   <Button
                     type="button"
                     variant="outline"
