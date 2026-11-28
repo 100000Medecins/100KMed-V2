@@ -30,6 +30,11 @@ $KEEP_COUNT = 8
 # Sous-dossier de $BACKUP_DIR, donc ignore par la rotation qui n'est pas recursive.
 $ARCHIVE_SUBDIR = "Archives-mensuelles"
 
+# Duree de conservation des archives mensuelles, en mois. La charte de confidentialite
+# promet des copies de sauvegarde de 12 mois AU PLUS (decision de David du 2026-11-28) :
+# ne pas l'allonger sans changer la charte.
+$ARCHIVE_MOIS = 12
+
 # Supervision : URL pinguee apres chaque succes (dead man's switch cote site).
 $PING_URL = "https://www.100000medecins.org/api/backup-ping"
 
@@ -72,7 +77,7 @@ try {
     }
 
     # ---- Archive mensuelle (hors rotation) -----------------------------------
-    # Le premier backup reussi de chaque mois est copie et n'est jamais supprime.
+    # Le premier backup reussi de chaque mois est copie et garde $ARCHIVE_MOIS mois.
     # Sans ca, la rotation a 8 plafonne la profondeur a ~1 mois.
     $archiveDir = Join-Path $BACKUP_DIR $ARCHIVE_SUBDIR
     if (-not (Test-Path $archiveDir)) { New-Item -ItemType Directory -Path $archiveDir | Out-Null }
@@ -81,6 +86,21 @@ try {
     if (-not $dejaArchive) {
         Copy-Item $outFile (Join-Path $archiveDir $filename)
         Write-Log "Archive mensuelle creee ($moisCourant) : $filename"
+    }
+
+    # ---- Archives de plus de $ARCHIVE_MOIS mois supprimees -------------------
+    # Date lue dans le nom du fichier (supabase_backup_AAAA-MM-JJ_HH-mm.dump). Marge de
+    # 8 jours : le backup est hebdomadaire, une archive ne depasse donc jamais 12 mois.
+    # Un nom qui ne suit pas ce modele n'est pas touche.
+    $limiteArchives = (Get-Date).AddMonths(-$ARCHIVE_MOIS).AddDays(8)
+    foreach ($archive in Get-ChildItem -Path $archiveDir -Filter "supabase_backup_*.dump") {
+        if ($archive.Name -match '^supabase_backup_(\d{4}-\d{2}-\d{2})_\d{2}-\d{2}\.dump$') {
+            $dateArchive = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
+            if ($dateArchive -lt $limiteArchives) {
+                Remove-Item $archive.FullName
+                Write-Log "Supprime (archive de plus de $ARCHIVE_MOIS mois) : $($archive.Name)"
+            }
+        }
     }
 
     # ---- Rotation (non recursive : n'atteint pas $ARCHIVE_SUBDIR) ------------

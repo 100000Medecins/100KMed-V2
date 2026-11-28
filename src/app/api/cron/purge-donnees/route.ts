@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
+import { ilYA, purgerIdentitesSansCompteNiFiche } from '@/lib/annuaire/purge-identites'
 
 /**
  * Purge hebdomadaire des données à durée de conservation limitée, telles qu'annoncées
  * dans la Charte de confidentialité (/rgpd, rédigée le 2026-09-30, durées validées par David) :
  *  - journaux techniques (psc_session_events, activity_log) : 12 mois ;
  *  - journal des affichages de portables de l'annuaire (annuaire_affichages_portables) : 12 mois ;
- *  - trace des comptes supprimés (compte_suppressions : nom, prénom, spécialité, motif) : 3 ans.
+ *  - trace des comptes supprimés (compte_suppressions : nom, prénom, spécialité, motif) : 3 ans ;
+ *  - identité PSC sans compte ni fiche d'annuaire (identites_psc) : 36 mois après la dernière
+ *    connexion PSC (charte de l'annuaire, décision de David du 2026-11-28).
  * Si ces durées changent, mettre à jour la charte en même temps.
  *
  * Non gaté par `crons_routiniers_actifs` : ce drapeau coupe les emails aux utilisateurs,
@@ -40,14 +43,13 @@ export async function GET(req: NextRequest) {
   const resultats: Record<string, number | string> = {}
 
   for (const { table, colonne, mois } of PURGES) {
-    const limite = new Date()
-    limite.setMonth(limite.getMonth() - mois)
     const { count, error } = await supabase
       .from(table)
       .delete({ count: 'exact' })
-      .lt(colonne, limite.toISOString())
+      .lt(colonne, ilYA(mois))
     resultats[table] = error ? `erreur : ${error.message}` : (count ?? 0)
   }
+  resultats.identites_psc_sans_compte_ni_fiche = await purgerIdentitesSansCompteNiFiche(supabase)
 
   const enErreur = Object.values(resultats).some((v) => typeof v === 'string')
   return NextResponse.json({ resultats }, { status: enErreur ? 500 : 200 })

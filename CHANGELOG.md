@@ -5,7 +5,44 @@
 
 ---
 
-## [2026-11-26] — Correctifs de sécurité et email redemandé après un avis (sur `dev`, attend le SQL)
+## [2026-11-28] — Blog : taille choisie avant « Rédiger maintenant », réécriture plus courte / plus longue (en production)
+
+Demande de David : choisir la taille avant « Rédiger maintenant » (jusqu'ici seulement par « Ouvrir le formulaire ») et pouvoir réécrire un article déjà rédigé en plus long ou plus court.
+
+- **Propositions de sujets** ([PropositionsArticlesPanel](src/components/admin/PropositionsArticlesPanel.tsx)) : sélecteur Brève / Article / Dossier sur chaque carte, taille proposée par l'IA présélectionnée (remplace le badge de taille). Transmise à [`redigerMaintenant`](src/lib/actions/propositions-articles.ts) (valeur contrôlée, repli sur la taille de l'IA) et au lien « Ouvrir le formulaire » (`?longueur=`, lu par [nouveau/page.tsx](src/app/admin/blog/nouveau/page.tsx)).
+- **Réécriture** : boutons « Plus court » / « Plus long » au-dessus du contenu dans [ArticleForm](src/components/admin/ArticleForm.tsx), nombre de mots affiché. Route [/api/reecrire-article](src/app/api/reecrire-article/route.ts) (admin ou contenu, `maxDuration` 300) → `reecrireArticle` dans [article.ts](src/lib/ai/article.ts) : même modèle (`claude-sonnet-4-6`) et même prompt de style que la rédaction ; part du texte en place (retouches comprises) ; cible environ −40 % / +50 % (plus court à partir de 250 mots, plus long jusqu'à 3 000) ; aucun fait ajouté ; images, liens et tableaux à recopier, pertes signalées ; longueur inchangée signalée ; la note finale « données à vérifier » n'est pas remise si la rédaction l'a retirée (elle l'était dans le premier essai). Rien n'est enregistré : le texte du formulaire est remplacé, « Revenir à la version précédente » dépile ; à l'enregistrement, la fenêtre de comparaison habituelle s'affiche.
+- Module neutre [longueurs-article.ts](src/lib/longueurs-article.ts) (tailles, compte de mots, cibles) importable côté navigateur sans le SDK. `/api/generer-article` contrôle aussi la taille reçue.
+- Migration au fil de l'eau : panneau « Générer avec Claude » et meta description sur `Textarea` / `Button`.
+- Vérif : `tsc`, lint (seule erreur restante d'ArticleForm antérieure : effet de restauration du brouillon), `npm run build`. Chrome sur le build local (base de production, rien enregistré) : sélecteur affiché (Article présélectionné), clic sur Dossier → `redigerMaintenant(id, "dossier")` (requête interceptée et annulée, proposition restée « proposée », 10 articles avant et après), lien `…&longueur=dossier` → Dossier enfoncé dans le formulaire ; brouillon MSSanté de 1 368 mots : plus court → 965 mots (41 s), plus long → 2 310 mots (96 s), « Revenir » rend le texte d'origine à l'identique, article en base inchangé. Après correction de la note finale : 1 368 → 968 mots, aucune note ajoutée.
+- **Mise en production** : `dev` contient aussi `f228c48` (purge annuaire, pas encore en production) → seul `23c031b` reporté sur `main` sans copie de travail (`8963229`), Vercel « Production » `success`. Sur `www` : route sans connexion admin → `401` ; 16 cartes de sujets avec le sélecteur ; « Plus long » sur le brouillon MSSanté → 1 368 → 2 188 mots en 91 s (sous la limite de 300 s), article en base inchangé, aucune erreur JavaScript.
+
+---
+
+## [2026-11-28] — Annuaire : durées de conservation promises par la charte (identité PSC, sauvegardes) ; données de médecins dans le dépôt public
+
+Décisions de David du 28/11 sur les 4 points de la revue des CGU et de la charte ([note](docs/2026-11-19-annuaire-cgu-charte.md)) : identité PSC sans compte ni fiche effacée à 36 mois ; promesse « masquer sa position sur la carte » retirée (déjà fait dans `charte.html`) ; archives de sauvegarde limitées à 12 mois ; règles d'usage acceptées dans l'application.
+
+### Identité PSC effacée 36 mois après la dernière connexion (sur `dev`, pas en production)
+- [purge-identites.ts](src/lib/annuaire/purge-identites.ts) `purgerIdentitesSansCompteNiFiche`, appelée par la purge hebdomadaire ([purge-donnees](src/app/api/cron/purge-donnees/route.ts), nouvelle clé `identites_psc_sans_compte_ni_fiche` dans la réponse) : identités sans compte (`user_id` vide) ni fiche, `derniere_connexion_psc` de plus de 36 mois ; conditions reprises dans la suppression (une identité rattachée ou reconnectée entre-temps reste) ; lots de 200, 1 000 au plus par passage. Cascade relevée en base : lignes du journal des affichages effacées, proposition en attente gardée sans auteur (`SET NULL`). Identités liées à un compte : suivent le compte (cascade existante) ; avec fiche : suivent la fiche.
+- **Essai** sur la base commune (identités fictives `999000001xx` datées de 2020, compte `example.com` ; aucune vraie identité de plus de 36 mois, la plus ancienne date du 15/11/2026), **11 / 11** : sans compte ni fiche effacée ; avec fiche, avec compte, connectée le jour même gardées ; fiche intacte ; journal effacé ; proposition sans auteur ; 2ᵉ passage : 0 ; 6 vraies identités intactes. Tout effacé, relu (6 identités, 2 fiches, 330 compétences).
+- `tsc`, lint des 2 fichiers, `npm run build` (route `ƒ /api/cron/purge-donnees`).
+
+### Sauvegardes : archives mensuelles gardées 12 mois
+- [backup-supabase.ps1](scripts/backup-supabase.ps1) : `$ARCHIVE_MOIS = 12` ; après la création de l'archive du mois, suppression des archives dont la date (lue dans le nom `supabase_backup_AAAA-MM-JJ_HH-mm.dump`) a plus de 12 mois moins 8 jours (backup hebdomadaire : aucune ne dépasse 12 mois) ; un nom hors modèle n'est pas touché ; chaque suppression journalisée. Essai du bloc sur un dossier fictif, **6 / 6** ; syntaxe vérifiée. Archives actuelles (août à novembre 2026) : rien à supprimer avant août 2027.
+- Hors du script, d'autres copies restent sans limite (`backups/`, `firebase-final-backup/`, copies Firebase) : TODO.
+
+### Règles d'usage dans l'application
+- Consigne pour la session messagerie : [2026-11-28-prompt-messagerie-regles-annuaire.md](docs/2026-11-28-prompt-messagerie-regles-annuaire.md) (écran d'acceptation des articles 4 bis et 4 ter avant le premier accès à l'annuaire, version gardée sur l'appareil, durées pour sa politique de confidentialité).
+
+### Trouvé en passant : données de médecins dans le dépôt GitHub public
+- Le dépôt est **public** et suit 4 fichiers `docs/backup-fix-*.json` (28/05, `3519262`) : environ 500 lignes avec RPPS, logiciel, notes de l'évaluation, et nom du médecin dans deux d'entre eux. Rien modifié : décision de David attendue (TODO, URGENT).
+
+---
+
+## [2026-11-26] — Correctifs de sécurité et email redemandé après un avis (en production le 27/11)
+
+**Mise en production (27/11, feu vert de David)** : fusion `dev` → `main` sans copie de travail (`9d4364e`, arbre identique à `dev`), Vercel « Production » `success`. Rejoué sur `www.100000medecins.org` : encart email (affichage, enregistrement, `email_non_verifie`, mesure, encart masqué ensuite), profil forgé sur un compte avec RPPS (rien d'écrit hors formulaire, nom intact), étape email de l'avis anonyme avec Turnstile chargé ; comptes de test supprimés, aucune ligne restante. Test d'envoi SendGrid depuis Admin → Emails fait par David : fonctionne.
+
 
 Décisions de David du 26/11 : faire tous les correctifs de sécurité en attente ; redemander l'email après le dépôt d'un avis ; ne pas bloquer le contrôle CSRF PSC (sujet clos) ; sitemap clos ; projet Firebase à supprimer par David (copie complète déjà sur le NAS).
 
