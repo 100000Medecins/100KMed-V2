@@ -44,24 +44,26 @@ le 05/10 (relu le 19/11 : mêmes dates).
 - Auteur d'une proposition effacé à l'acceptation, proposition supprimée au refus ou à la fusion.
 - Ordre des résultats : distance, sinon nom et prénom.
 
-## Points à trancher (David)
+## Points tranchés par David (28/11)
 
 1. **Identité PSC sans compte ni fiche** (une infirmière qui consulte depuis l'application sans publier) :
-   proposition, **effacée 36 mois après sa dernière connexion PSC** (même horizon que la fiche). Écrit dans la
-   charte ; à programmer.
-2. **Carte** : la promesse « masquer sa position » est retirée (proposition), plutôt que d'ajouter une case.
-3. **Sauvegardes à 12 mois** : `scripts/backup-supabase.ps1` garde une archive par mois **sans fin**.
-   Proposition : faire supprimer les archives de plus de 12 mois par le script. Sinon, retirer la dernière puce
-   des durées.
-4. **Règles d'usage pour les professionnels de l'application** : un non-médecin n'a pas de compte sur le Site,
-   donc n'accepte pas ses CGU. Proposition : les conditions de l'application renvoient aux articles 4 bis et
-   4 ter, acceptés dans l'application avant le premier accès à l'annuaire (à demander à la session messagerie).
+   **effacée 36 mois après sa dernière connexion PSC**. Programmé le 28/11 (purge hebdomadaire,
+   [purge-identites.ts](../src/lib/annuaire/purge-identites.ts)).
+2. **Carte** : la promesse « masquer sa position » est **retirée** (déjà fait dans `charte.html`).
+3. **Sauvegardes à 12 mois** : `scripts/backup-supabase.ps1` supprime désormais les archives mensuelles de plus
+   de 12 mois (28/11).
+4. **Règles d'usage dans l'application** : les conditions de l'application renvoient aux articles 4 bis et
+   4 ter, acceptés dans l'application avant le premier accès à l'annuaire. Consigne pour la session messagerie :
+   [2026-11-28-prompt-messagerie-regles-annuaire.md](2026-11-28-prompt-messagerie-regles-annuaire.md).
 
 ## À faire avant de coller (conditions techniques)
 
-- Fiche **masquée à 24 mois** sans connexion, **effacée à 36**, avec e-mail préalable : **non programmé**.
-- Identité PSC effacée à 36 mois (point 1) : **non programmé**.
-- Sauvegardes limitées à 12 mois (point 3) : **non fait**.
+- Fiche **masquée à 24 mois** sans connexion, **effacée à 36**, avec e-mail préalable : **non programmé**
+  (proposition du 28/11 en attente d'accord de David : voir TODO).
+- Identité PSC effacée à 36 mois (point 1) : **fait** le 28/11.
+- Sauvegardes limitées à 12 mois (point 3) : **fait** pour les archives du script le 28/11. Restent d'autres
+  copies hors du script (`backups/` des scripts de correction, `firebase-final-backup/`, `docs/backup-fix-*.json`,
+  copie Firebase sur le NAS) : voir TODO.
 - Les autres conditions du `LISEZMOI.md` sont remplies (suppression de compte étendue, journal purgé, pas de
   mesure d'audience, mention et source ANS affichées).
 

@@ -5,6 +5,27 @@
 
 ---
 
+## [2026-11-28] — Annuaire : durées de conservation promises par la charte (identité PSC, sauvegardes) ; données de médecins dans le dépôt public
+
+Décisions de David du 28/11 sur les 4 points de la revue des CGU et de la charte ([note](docs/2026-11-19-annuaire-cgu-charte.md)) : identité PSC sans compte ni fiche effacée à 36 mois ; promesse « masquer sa position sur la carte » retirée (déjà fait dans `charte.html`) ; archives de sauvegarde limitées à 12 mois ; règles d'usage acceptées dans l'application.
+
+### Identité PSC effacée 36 mois après la dernière connexion (sur `dev`, pas en production)
+- [purge-identites.ts](src/lib/annuaire/purge-identites.ts) `purgerIdentitesSansCompteNiFiche`, appelée par la purge hebdomadaire ([purge-donnees](src/app/api/cron/purge-donnees/route.ts), nouvelle clé `identites_psc_sans_compte_ni_fiche` dans la réponse) : identités sans compte (`user_id` vide) ni fiche, `derniere_connexion_psc` de plus de 36 mois ; conditions reprises dans la suppression (une identité rattachée ou reconnectée entre-temps reste) ; lots de 200, 1 000 au plus par passage. Cascade relevée en base : lignes du journal des affichages effacées, proposition en attente gardée sans auteur (`SET NULL`). Identités liées à un compte : suivent le compte (cascade existante) ; avec fiche : suivent la fiche.
+- **Essai** sur la base commune (identités fictives `999000001xx` datées de 2020, compte `example.com` ; aucune vraie identité de plus de 36 mois, la plus ancienne date du 15/11/2026), **11 / 11** : sans compte ni fiche effacée ; avec fiche, avec compte, connectée le jour même gardées ; fiche intacte ; journal effacé ; proposition sans auteur ; 2ᵉ passage : 0 ; 6 vraies identités intactes. Tout effacé, relu (6 identités, 2 fiches, 330 compétences).
+- `tsc`, lint des 2 fichiers, `npm run build` (route `ƒ /api/cron/purge-donnees`).
+
+### Sauvegardes : archives mensuelles gardées 12 mois
+- [backup-supabase.ps1](scripts/backup-supabase.ps1) : `$ARCHIVE_MOIS = 12` ; après la création de l'archive du mois, suppression des archives dont la date (lue dans le nom `supabase_backup_AAAA-MM-JJ_HH-mm.dump`) a plus de 12 mois moins 8 jours (backup hebdomadaire : aucune ne dépasse 12 mois) ; un nom hors modèle n'est pas touché ; chaque suppression journalisée. Essai du bloc sur un dossier fictif, **6 / 6** ; syntaxe vérifiée. Archives actuelles (août à novembre 2026) : rien à supprimer avant août 2027.
+- Hors du script, d'autres copies restent sans limite (`backups/`, `firebase-final-backup/`, copies Firebase) : TODO.
+
+### Règles d'usage dans l'application
+- Consigne pour la session messagerie : [2026-11-28-prompt-messagerie-regles-annuaire.md](docs/2026-11-28-prompt-messagerie-regles-annuaire.md) (écran d'acceptation des articles 4 bis et 4 ter avant le premier accès à l'annuaire, version gardée sur l'appareil, durées pour sa politique de confidentialité).
+
+### Trouvé en passant : données de médecins dans le dépôt GitHub public
+- Le dépôt est **public** et suit 4 fichiers `docs/backup-fix-*.json` (28/05, `3519262`) : environ 500 lignes avec RPPS, logiciel, notes de l'évaluation, et nom du médecin dans deux d'entre eux. Rien modifié : décision de David attendue (TODO, URGENT).
+
+---
+
 ## [2026-11-26] — Correctifs de sécurité et email redemandé après un avis (en production le 27/11)
 
 **Mise en production (27/11, feu vert de David)** : fusion `dev` → `main` sans copie de travail (`9d4364e`, arbre identique à `dev`), Vercel « Production » `success`. Rejoué sur `www.100000medecins.org` : encart email (affichage, enregistrement, `email_non_verifie`, mesure, encart masqué ensuite), profil forgé sur un compte avec RPPS (rien d'écrit hors formulaire, nom intact), étape email de l'avis anonyme avec Turnstile chargé ; comptes de test supprimés, aucune ligne restante. Test d'envoi SendGrid depuis Admin → Emails fait par David : fonctionne.

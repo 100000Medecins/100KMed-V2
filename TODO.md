@@ -6,7 +6,10 @@ Liste des idées et fonctionnalités à implémenter, mise à jour au fil des se
 
 ## URGENT
 
-_(rien en cours)_
+### Données de médecins dans le dépôt GitHub public (trouvé le 2026-11-28)
+
+Le dépôt `100000Medecins/100KMed-V2` est **public**. 4 fichiers y sont suivis par git depuis le 28/05 (`3519262`, audit des évaluations Firebase) : `docs/backup-fix-firebase-20260528-1779920514392.json`, `…-1779920969237.json`, `docs/backup-fix-firebase-fbzero-20260528-….json`, `docs/backup-fix-commentaires-20260528-….json`. Environ **500 lignes** : RPPS, logiciel, notes de l'évaluation, et le nom du médecin dans deux d'entre eux. On peut donc savoir qui a noté quel logiciel, alors que la charte promet que le RPPS n'est jamais publié et que les avis paraissent sous pseudo. La règle `.gitignore` `docs/backup-fix-*.json`, ajoutée après, ne retire pas des fichiers déjà suivis. Aucun autre fichier de données suivi ne contient de RPPS (relevé du 28/11).
+- [ ] **David** : décider. Proposition : (1) passer le dépôt en privé le temps du nettoyage (immédiat, réversible) ; (2) retirer les 4 fichiers de tout l'historique (`git filter-repo`), force-push de `main` et `dev`, puis repartir d'un clone neuf sur l'autre poste ; (3) demander à GitHub la purge des vues en cache. Les fichiers restent sur le poste (ignorés par git).
 
 ---
 
@@ -55,18 +58,21 @@ _(rien en cours)_
 - [x] ~~Étape 5 : mention sur la fiche d'un confrère et filtre dans la recherche (site)~~ ✅ 16/10 (navigateur 18 / 18).
 - [x] ~~**David** : essai sur dev.100000medecins.org — Ma fiche annuaire, `/annuaire` (case, fiche d'un confrère)~~ ✅ 16/10 (« c'est bon »).
 - [x] ~~À emporter dans `main` au prochain report de l'annuaire~~ ✅ 13/11 avec `2c9abe0` (éteint en production).
-- [ ] **Jour J, CGU et charte** (textes préparés dans le dépôt messagerie) : remplacer « vos disponibilités » (champ qui n'existe pas) par la réponse sur les nouveaux patients dans CGU art. 4 bis « Votre fiche », charte « Données traitées » et « Ce qui est visible » ; l'ajouter aux déclarations non vérifiées (CGU art. 5).
+- [x] ~~**Jour J, CGU et charte** : remplacer « vos disponibilités » par la réponse sur les nouveaux patients~~ ✅ 19/11 dans la version revue (`docs/annuaire-textes/`).
 - [x] ~~**Messagerie** : poser la question dans « Ma fiche » si `nouveaux_patients_possible`, l'afficher sur la fiche d'un confrère, filtre — selon le contrat~~ ✅ 16/10 : fait et essayé par David contre dev (rapporté par la session messagerie) ; en base, la vraie fiche enregistrée par l'application à 15 h 18, réponse finale « non renseigné ».
 
 **Application ouverte à toutes les professions de santé (17/11)** : décisions de David (fiches vues de tous les professionnels connectés, « Ma fiche » depuis l'application, site toujours réservé aux médecins, fiches déjà publiées gardées, catalogue par profession). Migration, code `6c0211b` sur `dev`, catalogue versé (330 compétences). Voir CHANGELOG du 17/11 et l'« Ajout du 17/11 » de `docs/2026-10-10-annuaire-tranche-3.md`.
 - [ ] **Messagerie** : essai de l'application contre `dev` (infirmière, kiné… : session, « Ma fiche » limitée à sa profession, fiches avec `code_profession`) ; signaler toute différence avec le faux site (`lot8/faux_site.py`).
 - [ ] **David** : relire le catalogue versé dans `/admin/intitules?onglet=catalogue` (filtre par profession). Points à regarder : les 37 compétences partagées gardent leur rubrique de médecin (ex. « Suivi de grossesse » dans « Médecine générale » pour les sages-femmes) ; 24 synonymes en double entre compétences des médecins, antérieurs au 17/11 (liste dans la sortie du script).
 - [x] ~~À emporter dans `main` au prochain report de l'annuaire, sur le « go » de David~~ ✅ 19/11 : `a85e7a0` (annuaire toujours éteint en production).
-- [ ] **CGU et charte** (avec David, puis relecture de la juriste, sans réponse au 19/11) : version revue le 19/11, `docs/annuaire-textes/` (remplace les brouillons du 05/10 du dépôt messagerie) ; note `docs/2026-11-19-annuaire-cgu-charte.md`. **David** : 4 points à trancher (identité PSC 36 mois, carte sans masquage, sauvegardes 12 mois, règles d'usage dans l'application). Avant de coller : programmer masquage 24 / effacement 36 mois et sauvegardes 12 mois. Aucun texte de l'annuaire n'est encore publié sur le site.
+- [ ] **CGU et charte** : version revue le 19/11, `docs/annuaire-textes/` (remplace les brouillons du 05/10 du dépôt messagerie) ; note `docs/2026-11-19-annuaire-cgu-charte.md`. 4 points tranchés par David le 28/11 (identité PSC effacée à 36 mois : programmé ; carte sans masquage : texte ; sauvegardes 12 mois : script ; règles d'usage acceptées dans l'application). Reste : relecture de la juriste (sans réponse au 28/11), puis coller le jour de l'ouverture. Aucun texte de l'annuaire n'est encore publié sur le site.
+- [ ] **Messagerie** : écran d'acceptation des règles de l'annuaire (articles 4 bis et 4 ter) avant le premier accès, durées dans sa politique de confidentialité — consigne `docs/2026-11-28-prompt-messagerie-regles-annuaire.md` (à transmettre par David).
+- [ ] **Fiche masquée à 24 mois sans connexion, effacée à 36, e-mail préalable** (promis par la charte, non programmé) — **proposition du 28/11, en attente de l'accord de David** : « connexion » = connexion PSC au site ou à l'application, ou enregistrement de la fiche ; e-mail 30 jours avant le masquage et 30 jours avant l'effacement, à l'adresse du compte si elle est vérifiée (rien pour un professionnel de l'application sans compte) ; 2 colonnes de date d'envoi sur `fiches_annuaire` (SQL lancé par David) ; dans la purge hebdomadaire. Premier effet possible : 24 mois après l'ouverture.
+- [ ] **Autres copies de la base à limiter à 12 mois** (la charte promet « copies de sauvegarde : 12 mois au plus ») : `backups/` des scripts de correction sur chaque poste (le plus ancien sur ce poste : 12/06/2026, donc rien de plus de 12 mois avant juin 2027), `firebase-final-backup/` (état du 26/04/2026), `docs/backup-fix-*.json` (voir URGENT), export `evaluations_firebase_backup` sur AzertyPC, copie Firebase sur le NAS. Proposition : les effacer à 12 mois, ou les sortir du champ en les rendant non personnelles.
 - Note : une identité sans profession chez PSC compte comme médecin (catalogue des médecins dans « Ma fiche ») ; l'item « refuser quand PSC ne rend pas la profession » ci-dessus ne porte plus que sur ce cas.
 
 **Suite (à décider avec David)** :
-- **Avant l'ouverture** : sauvegardes limitées à 12 mois ; CGU et charte (item ci-dessous, avec « médecins seulement » et « compétences ») ; la preuve PSC n'est écrite qu'annuaire allumé → chaque médecin devra se reconnecter une fois par PSC (ou backfill à étudier) ; fiche masquée à 24 mois sans connexion, effacée à 36 (`identites_psc.derniere_connexion_psc` est là pour ça).
+- **Avant l'ouverture** : ~~sauvegardes limitées à 12 mois~~ (script, 28/11 ; autres copies : item ci-dessus) ; CGU et charte (item ci-dessus) ; la preuve PSC n'est écrite qu'annuaire allumé → chaque médecin devra se reconnecter une fois par PSC (ou backfill à étudier) ; fiche masquée à 24 mois sans connexion, effacée à 36 (item ci-dessus).
 
 ### Relire les pages légales (posé le 2026-09-30)
 
