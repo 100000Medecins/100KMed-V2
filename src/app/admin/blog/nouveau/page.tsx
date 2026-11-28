@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import ArticleForm from '@/components/admin/ArticleForm'
 import { createArticle } from '@/lib/actions/admin'
-import type { LongueurArticle } from '@/lib/ai/article'
+import { estLongueurArticle } from '@/lib/longueurs-article'
 import type { SourceActu } from '@/lib/propositions-articles'
 
 async function getCategories() {
@@ -37,18 +37,20 @@ async function getProposition(id: string | undefined) {
   return {
     id: data.id,
     brief: `${data.titre}\n\n${data.angle}${bloc}`,
-    longueur: data.longueur as LongueurArticle,
+    longueur: estLongueurArticle(data.longueur) ? data.longueur : undefined,
   }
 }
 
 export default async function NouvelArticlePage(props: {
-  searchParams: Promise<{ proposition?: string }>
+  searchParams: Promise<{ proposition?: string; longueur?: string }>
 }) {
   const searchParams = await props.searchParams
   const [categories, proposition] = await Promise.all([
     getCategories(),
     getProposition(searchParams.proposition),
   ])
+  // Taille choisie sur la carte de la proposition ; à défaut, celle proposée par l'IA.
+  const longueurChoisie = estLongueurArticle(searchParams.longueur) ? searchParams.longueur : undefined
 
   return (
     <div>
@@ -58,7 +60,7 @@ export default async function NouvelArticlePage(props: {
           categories={categories}
           action={createArticle}
           initialBrief={proposition?.brief}
-          initialLongueur={proposition?.longueur}
+          initialLongueur={proposition ? (longueurChoisie ?? proposition.longueur) : undefined}
           propositionId={proposition?.id}
         />
       </div>

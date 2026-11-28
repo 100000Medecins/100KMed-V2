@@ -13,8 +13,18 @@
 
 import Anthropic from '@anthropic-ai/sdk'
 import { lireReponseJson } from '@/lib/ai/reponse'
+import {
+  cibleReecriture,
+  compterMots,
+  reecritureIndisponible,
+  type LongueurArticle,
+  type SensReecriture,
+} from '@/lib/longueurs-article'
 
-export type LongueurArticle = 'breve' | 'article' | 'dossier'
+export type { LongueurArticle } from '@/lib/longueurs-article'
+
+/** Même modèle pour rédiger et réécrire : la voix « Dr Azerty » reste la même. */
+const MODELE_REDACTION = 'claude-sonnet-4-6'
 
 export const ARTICLE_SYSTEM_PROMPT = `Tu es le Dr Azerty, médecin généraliste et président de l'association 100 000 Médecins, qui aide les médecins de ville français à mieux utiliser leurs outils numériques. Tu écris des articles de fond destinés à tes confrères médecins libéraux.
 
@@ -123,7 +133,7 @@ export async function genererArticle(
   let message: Anthropic.Message
   try {
     message = await anthropic.messages.create({
-      model: 'claude-sonnet-4-6',
+      model: MODELE_REDACTION,
       max_tokens: MAX_TOKENS,
       system: ARTICLE_SYSTEM_PROMPT,
       output_config: { format: { type: 'json_schema', schema: SCHEMA_ARTICLE } },
@@ -148,4 +158,134 @@ Ta réponse comporte quatre champs :
   if (!lecture.ok) return lecture
   // Forme garantie par SCHEMA_ARTICLE dès que la lecture a réussi.
   return { ok: true, article: lecture.data as ArticleGenere }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Réécriture d'un article existant, en plus court ou plus long
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Taille maximale du HTML accepté (les articles actuels font au plus ~11 000 caractères). */
+export const REECRITURE_MAX_CARACTERES = 100_000
+
+const SCHEMA_REECRITURE = {
+  type: 'object',
+  properties: { contenu_html: { type: 'string' } },
+  required: ['contenu_html'],
+  additionalProperties: false,
+}
+
+export type ResultatReecriture =
+  | { ok: true; contenu_html: string; motsAvant: number; motsApres: number; avertissements: string[] }
+  | { ok: false; error: string; raw?: string }
+
+/** Adresses des images et des liens d'un contenu HTML (pour vérifier qu'aucun ne s'est perdu). */
+function adressesDe(html: string, balise: 'img' | 'a'): string[] {
+  const attribut = balise === 'img' ? 'src' : 'href'
+  const motif = new RegExp(`<${balise}\\b[^>]*\\b${attribut}=["']([^"']+)["']`, 'gi')
+  return [...html.matchAll(motif)].map((m) => m[1])
+}
+
+function pluriel(n: number, mot: string, formePlurielle = `${mot}s`): string {
+  return `${n} ${n > 1 ? formePlurielle : mot}`
+}
+
+/**
+ * Réécrit le corps d'un article (texte en place, retouches comprises) vers une
+ * longueur visée. Le titre et le chapeau servent de contexte et ne sont pas
+ * modifiés. Les éléments perdus en route (images, liens, tableaux) et une
+ * longueur qui n'a pas bougé sont signalés, pas corrigés : la rédaction relit.
+ */
+export async function reecrireArticle(params: {
+  contenu: string
+  sens: SensReecriture
+  titre?: string
+  chapeau?: string
+}): Promise<ResultatReecriture> {
+  const { contenu, sens } = params
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return { ok: false, error: 'Clé API Anthropic non configurée' }
+  }
+
+  const motsAvant = compterMots(contenu)
+  const indisponible = reecritureIndisponible(motsAvant, sens)
+  if (indisponible) return { ok: false, error: indisponible }
+
+  const cible = cibleReecriture(motsAvant, sens)
+  const fourchette = `entre ${Math.round(cible * 0.9)} et ${Math.round(cible * 1.1)} mots`
+  const consigneSens = sens === 'plus_court'
+    ? "Resserre : garde les arguments principaux et les chiffres essentiels, supprime les redites et les développements secondaires. Tu peux fusionner ou retirer des sections."
+    : "Développe : approfondis les arguments déjà présents, ajoute des exemples concrets tirés de la pratique de ville et les conséquences pour les médecins. Tu peux ajouter une ou deux sections <h2>."
+
+  // Le prompt de style impose une note finale « données à vérifier » ; la rédaction la
+  // retire avant publication. Une réécriture ne doit pas la remettre.
+  const fin = contenu.slice(-600)
+  const consigneNoteFinale = /<em\b/i.test(fin) && /v[ée]rifi/i.test(fin)
+    ? 'Garde la note finale en italique sur la vérification des données.'
+    : "Le texte d'origine n'a pas de note finale sur la vérification des données : n'en ajoute pas. Cette consigne remplace celle de tes consignes générales."
+
+  const contexte = [
+    params.titre?.trim() ? `Titre de l'article (ne pas modifier) : ${params.titre.trim()}` : '',
+    params.chapeau?.trim() ? `Chapeau (ne pas modifier) : ${params.chapeau.trim()}` : '',
+  ].filter(Boolean).join('\n')
+
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+
+  let message: Anthropic.Message
+  try {
+    message = await anthropic.messages.create({
+      model: MODELE_REDACTION,
+      max_tokens: MAX_TOKENS,
+      system: ARTICLE_SYSTEM_PROMPT,
+      output_config: { format: { type: 'json_schema', schema: SCHEMA_REECRITURE } },
+      messages: [{
+        role: 'user',
+        content: `Voici le corps d'un article déjà rédigé, peut-être retouché à la main par la rédaction depuis. Réécris-le en version plus ${sens === 'plus_court' ? 'courte' : 'longue'}.
+
+Longueur actuelle : environ ${motsAvant} mots. Longueur visée : ${fourchette}. Cette cible remplace la longueur indiquée dans tes consignes.
+
+Consignes de réécriture :
+- ${consigneSens}
+- Garde l'angle, le fil de l'argumentation, le ton et les formulations fortes du texte d'origine.
+- N'ajoute aucun fait vérifiable (chiffre, date, texte réglementaire, organisation, étude) qui ne figure pas déjà dans le texte, et ne modifie pas ceux qui y figurent.
+- Recopie à l'identique les images (<img>), les liens (<a>) et les tableaux du texte d'origine, à un endroit cohérent.
+- ${consigneNoteFinale}
+- HTML : les balises déjà présentes dans le texte, plus <h2>, <h3>, <p>, <strong>, <em>. Pas de <h1>, pas de nouvelle liste.
+${contexte ? `\n${contexte}\n` : ''}
+Ta réponse comporte un seul champ, "contenu_html" : le corps réécrit, en HTML.
+
+Corps actuel (HTML) :
+<article>
+${contenu}
+</article>`,
+      }],
+    })
+  } catch (e) {
+    return { ok: false, error: `Erreur API Anthropic : ${e instanceof Error ? e.message : String(e)}` }
+  }
+
+  const lecture = lireReponseJson(message, 'reecriture')
+  if (!lecture.ok) return lecture
+  // Forme garantie par SCHEMA_REECRITURE dès que la lecture a réussi.
+  const contenuHtml = (lecture.data as { contenu_html: string }).contenu_html.trim()
+  const motsApres = compterMots(contenuHtml)
+  if (!motsApres) return { ok: false, error: 'Claude a renvoyé un texte vide.' }
+
+  const avertissements: string[] = []
+  const imagesPerdues = adressesDe(contenu, 'img').filter((src) => !contenuHtml.includes(src)).length
+  const liensPerdus = adressesDe(contenu, 'a').filter((href) => !contenuHtml.includes(href)).length
+  const tableauxPerdus = (contenu.match(/<table\b/gi)?.length ?? 0) - (contenuHtml.match(/<table\b/gi)?.length ?? 0)
+  const perdus = [
+    imagesPerdues ? pluriel(imagesPerdues, 'image') : '',
+    liensPerdus ? pluriel(liensPerdus, 'lien') : '',
+    tableauxPerdus > 0 ? pluriel(tableauxPerdus, 'tableau', 'tableaux') : '',
+  ].filter(Boolean)
+  if (perdus.length) {
+    avertissements.push(`Absents de la version réécrite : ${perdus.join(', ')}. Vérifiez avant d'enregistrer.`)
+  }
+  const aBouge = sens === 'plus_court' ? motsApres < motsAvant * 0.9 : motsApres > motsAvant * 1.1
+  if (!aBouge) {
+    avertissements.push(`La longueur a peu changé (${motsAvant} → ${motsApres} mots).`)
+  }
+
+  return { ok: true, contenu_html: contenuHtml, motsAvant, motsApres, avertissements }
 }

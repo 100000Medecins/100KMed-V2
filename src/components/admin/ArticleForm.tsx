@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useRef, useEffect, useMemo } from 'react'
 import dynamic from 'next/dynamic'
-import { Sparkles, ChevronDown, ChevronUp, Images, Instagram } from 'lucide-react'
+import { Sparkles, ChevronDown, ChevronUp, Images, Instagram, Minimize2, Maximize2, Undo2 } from 'lucide-react'
 import RichTextEditor from '@/components/admin/RichTextEditor'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
@@ -14,6 +14,13 @@ import DiffModal, { countDiffChars, MIN_DIFF_CHARS } from '@/components/admin/Di
 import { useDraft } from '@/lib/hooks/useDraft'
 import { updateArticleImageCouverture } from '@/lib/actions/admin'
 import type { UnsplashPhoto } from '@/app/api/suggerer-image/route'
+import {
+  LONGUEURS_ARTICLE,
+  compterMots,
+  reecritureIndisponible,
+  type LongueurArticle,
+  type SensReecriture,
+} from '@/lib/longueurs-article'
 
 // Chargé à l'ouverture seulement (canvas, police Space Grotesk).
 const StudioVisuel = dynamic(() => import('@/components/admin/StudioVisuel'), { ssr: false })
@@ -74,7 +81,7 @@ interface ArticleFormProps {
   action: (formData: FormData) => Promise<{ error?: string } | void>
   /** Brief pré-rempli depuis une proposition de sujet (admin blog). */
   initialBrief?: string
-  initialLongueur?: 'breve' | 'article' | 'dossier'
+  initialLongueur?: LongueurArticle
   /** Proposition à marquer « développée » une fois l'article créé. */
   propositionId?: string
 }
@@ -129,9 +136,17 @@ export default function ArticleForm({
   // Génération article
   const [showGenerer, setShowGenerer] = useState(!article?.id)
   const [brief, setBrief] = useState(initialBrief ?? '')
-  const [longueur, setLongueur] = useState<'breve' | 'article' | 'dossier'>(initialLongueur ?? 'article')
+  const [longueur, setLongueur] = useState<LongueurArticle>(initialLongueur ?? 'article')
   const [isGenerating, setIsGenerating] = useState(false)
   const [generateError, setGenerateError] = useState<string | null>(null)
+
+  // Réécriture du contenu en place (plus court / plus long). Rien n'est enregistré :
+  // le résultat remplace le texte du formulaire, les versions remplacées sont empilées.
+  const [reecritureEnCours, setReecritureEnCours] = useState<SensReecriture | null>(null)
+  const [versionsPrecedentes, setVersionsPrecedentes] = useState<string[]>([])
+  const [reecritureInfo, setReecritureInfo] = useState<{ texte: string; avertissements: string[] } | null>(null)
+  const [reecritureErreur, setReecritureErreur] = useState<string | null>(null)
+  const motsContenu = useMemo(() => compterMots(contenu), [contenu])
 
   // ────────────────────────────────────────────
   // Autosave / brouillon (localStorage)
@@ -153,7 +168,7 @@ export default function ArticleForm({
   const { getDraft, clearDraft, lastSavedAt } = useDraft({
     key: draftKey,
     values: draftValues,
-    enabled: !isPending && !isGenerating, // ne pas écraser pendant la génération IA ou la sauvegarde
+    enabled: !isPending && !isGenerating && !reecritureEnCours, // ne pas écraser pendant la génération IA ou la sauvegarde
   })
 
   // Au montage : si un brouillon plus récent que la BDD existe, on propose de le restaurer.
@@ -175,6 +190,8 @@ export default function ArticleForm({
     setContenu(d.values.contenu as string)
     setImageUrl(d.values.imageUrl as string)
     setEditorKey((k) => k + 1) // force le rechargement du RichTextEditor avec le contenu restauré
+    setVersionsPrecedentes([])
+    setReecritureInfo(null)
     setPendingDraft(null)
   }
 
@@ -260,11 +277,54 @@ export default function ArticleForm({
       setMetaDescription(data.meta_description ?? '')
       setContenu(data.contenu_html ?? '')
       setEditorKey((k) => k + 1) // force le rechargement du RichTextEditor
+      // Nouveau texte : « revenir à la version précédente » ne doit pas ressortir une version d'avant la génération.
+      setVersionsPrecedentes([])
+      setReecritureInfo(null)
     } catch {
       setGenerateError('Erreur réseau')
     } finally {
       setIsGenerating(false)
     }
+  }
+
+  async function handleReecrire(sens: SensReecriture) {
+    const avant = contenu
+    setReecritureEnCours(sens)
+    setReecritureErreur(null)
+    setReecritureInfo(null)
+    try {
+      const res = await fetch('/api/reecrire-article', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contenu: avant, sens, titre, chapeau: extrait }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || typeof data?.contenu_html !== 'string') {
+        setReecritureErreur(data?.error ?? 'Erreur lors de la réécriture')
+        return
+      }
+      setVersionsPrecedentes((v) => [...v, avant])
+      setContenu(data.contenu_html)
+      setEditorKey((k) => k + 1) // force le rechargement du RichTextEditor
+      setReecritureInfo({
+        texte: `Texte réécrit en plus ${sens === 'plus_court' ? 'court' : 'long'} : ${data.motsAvant} → ${data.motsApres} mots.`,
+        avertissements: Array.isArray(data.avertissements) ? data.avertissements : [],
+      })
+    } catch {
+      setReecritureErreur('Erreur réseau')
+    } finally {
+      setReecritureEnCours(null)
+    }
+  }
+
+  function revenirVersionPrecedente() {
+    const precedente = versionsPrecedentes[versionsPrecedentes.length - 1]
+    if (precedente === undefined) return
+    setVersionsPrecedentes((v) => v.slice(0, -1))
+    setContenu(precedente)
+    setEditorKey((k) => k + 1)
+    setReecritureInfo(null)
+    setReecritureErreur(null)
   }
 
   // Diff modal — confirmation avant écrasement si grosse modification.
@@ -350,44 +410,42 @@ export default function ArticleForm({
             <p className="text-xs text-gray-500 mt-3">
               Décrivez le sujet, l&apos;angle ou les points clés à aborder. Claude générera le titre, le chapeau, le contenu et la méta description.
             </p>
-            <textarea
+            <Textarea
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
               rows={3}
               placeholder="Ex : L'impact de l'IA sur la consultation de médecine générale — focus sur les outils d'aide à la prescription et les risques de dépendance algorithmique..."
-              className="w-full rounded-2xl bg-white border border-gray-200 text-sm text-gray-700 focus:ring-2 focus:ring-accent-blue/30 focus:border-accent-blue/50 focus:outline-none px-4 py-3 resize-y"
             />
             {generateError && (
               <p className="text-xs text-red-600">{generateError}</p>
             )}
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex rounded-xl border border-gray-200 overflow-hidden text-xs font-medium">
-                {([
-                  { value: 'breve', label: 'Brève', hint: '~400 mots' },
-                  { value: 'article', label: 'Article', hint: '~800 mots' },
-                  { value: 'dossier', label: 'Dossier', hint: '~1500 mots' },
-                ] as const).map((opt) => (
-                  <button
+              <div className="flex gap-1 p-1 bg-white border border-gray-200 rounded-button">
+                {LONGUEURS_ARTICLE.map((opt) => (
+                  <Button
                     key={opt.value}
                     type="button"
+                    size="sm"
+                    variant={longueur === opt.value ? 'secondary' : 'ghost'}
+                    aria-pressed={longueur === opt.value}
                     onClick={() => setLongueur(opt.value)}
-                    className={`px-4 py-2 transition-colors ${longueur === opt.value ? 'bg-accent-blue text-white' : 'bg-white text-gray-500 hover:bg-gray-50'}`}
-                    title={opt.hint}
                   >
                     {opt.label}
-                    <span className="ml-1 opacity-60">{opt.hint}</span>
-                  </button>
+                    <span className="opacity-60 font-normal">{opt.hint}</span>
+                  </Button>
                 ))}
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
+                leftIcon={<Sparkles className="w-4 h-4" />}
                 onClick={handleGenerate}
-                disabled={isGenerating || !brief.trim()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-accent-blue text-white rounded-xl hover:bg-accent-blue/90 disabled:opacity-50 transition-colors"
+                loading={isGenerating}
+                disabled={!brief.trim()}
               >
-                <Sparkles className="w-4 h-4" />
                 {isGenerating ? 'Génération en cours…' : 'Générer l\'article'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -437,7 +495,63 @@ export default function ArticleForm({
 
           {/* Contenu WYSIWYG */}
           <div>
-            <label className={labelClass}>Contenu</label>
+            <div className="flex flex-wrap items-end justify-between gap-2 mb-1.5">
+              <label className="block text-sm font-medium text-navy">
+                Contenu
+                {motsContenu > 0 && <span className="ml-2 text-xs font-normal text-gray-400">≈ {motsContenu} mots</span>}
+              </label>
+              {motsContenu > 0 && (
+                <div className="flex items-center gap-1.5">
+                  {([
+                    { sens: 'plus_court', label: 'Plus court', icone: <Minimize2 className="w-3.5 h-3.5" /> },
+                    { sens: 'plus_long', label: 'Plus long', icone: <Maximize2 className="w-3.5 h-3.5" /> },
+                  ] as const).map((b) => {
+                    const indisponible = reecritureIndisponible(motsContenu, b.sens)
+                    return (
+                      <Button
+                        key={b.sens}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={b.icone}
+                        onClick={() => handleReecrire(b.sens)}
+                        loading={reecritureEnCours === b.sens}
+                        disabled={!!indisponible || reecritureEnCours !== null || isGenerating}
+                        title={indisponible ?? `Réécrire le texte en place, en version plus ${b.sens === 'plus_court' ? 'courte' : 'longue'} (Claude)`}
+                      >
+                        {reecritureEnCours === b.sens ? 'Réécriture…' : b.label}
+                      </Button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            {reecritureErreur && (
+              <p className="mb-2 text-xs text-red-600 bg-red-50 rounded-button px-3 py-2">{reecritureErreur}</p>
+            )}
+            {(reecritureInfo || versionsPrecedentes.length > 0) && (
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs bg-accent-blue/5 border border-accent-blue/20 rounded-button px-3 py-2">
+                <div className="space-y-0.5">
+                  {reecritureInfo && <p className="text-navy">{reecritureInfo.texte}</p>}
+                  {reecritureInfo?.avertissements.map((a) => (
+                    <p key={a} className="text-amber-700">{a}</p>
+                  ))}
+                  <p className="text-gray-500">Rien n&apos;est enregistré tant que vous ne cliquez pas sur « {article?.id ? 'Mettre à jour' : 'Créer l\'article'} ».</p>
+                </div>
+                {versionsPrecedentes.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<Undo2 className="w-3.5 h-3.5" />}
+                    onClick={revenirVersionPrecedente}
+                    disabled={reecritureEnCours !== null}
+                  >
+                    Revenir à la version précédente
+                  </Button>
+                )}
+              </div>
+            )}
             <RichTextEditor key={editorKey} initialContent={contenu} onChange={setContenu} minHeight={320} />
           </div>
         </div>
@@ -700,11 +814,10 @@ export default function ArticleForm({
           {/* Meta description */}
           <div className="bg-white border border-gray-200 rounded-card p-4 space-y-3">
             <label htmlFor="meta_description" className={labelClass}>Meta description (SEO)</label>
-            <textarea
+            <Textarea
               id="meta_description" rows={3}
               value={metaDescription}
               onChange={(e) => setMetaDescription(e.target.value)}
-              className="w-full rounded-2xl bg-white border border-gray-200 text-sm text-gray-700 focus:ring-2 focus:ring-accent-blue/30 focus:border-accent-blue/50 focus:outline-none px-5 py-3 resize-y"
               placeholder="Description pour les moteurs de recherche..."
             />
           </div>
