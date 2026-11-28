@@ -1190,6 +1190,9 @@ export type Database = {
           code_postal: string | null
           commune_insee: string | null
           created_at: string
+          inactivite_avis_effacement_le: string | null
+          inactivite_avis_masquage_le: string | null
+          inactivite_masquee_le: string | null
           lat: number | null
           lon: number | null
           mise_a_jour: string
@@ -1208,6 +1211,9 @@ export type Database = {
           code_postal?: string | null
           commune_insee?: string | null
           created_at?: string
+          inactivite_avis_effacement_le?: string | null
+          inactivite_avis_masquage_le?: string | null
+          inactivite_masquee_le?: string | null
           lat?: number | null
           lon?: number | null
           mise_a_jour?: string
@@ -1226,6 +1232,9 @@ export type Database = {
           code_postal?: string | null
           commune_insee?: string | null
           created_at?: string
+          inactivite_avis_effacement_le?: string | null
+          inactivite_avis_masquage_le?: string | null
+          inactivite_masquee_le?: string | null
           lat?: number | null
           lon?: number | null
           mise_a_jour?: string

@@ -7,6 +7,7 @@ import { getEmailsCampagnes } from '@/lib/actions/emails-campagnes'
 import { roleAdmin } from '@/lib/auth/admin-guard'
 import type { SyndicatLancement } from '@/components/admin/LancementSyndicatsManager'
 import { adressesDeComptesVerifies } from '@/lib/evaluations/en-attente-psc'
+import { MODELES_AVIS_INACTIVITE } from '@/lib/annuaire/avis-inactivite'
 
 export const dynamic = 'force-dynamic'
 
@@ -119,6 +120,8 @@ export default async function AdminEmailsPage() {
     templateLancementSyndicat,
     syndicatsLancement,
     templateMasterLayoutTest,
+    templateAnnuaireMasquage,
+    templateAnnuaireEffacement,
   ] = await Promise.all([
     getEmailTemplate('verification_psc'),
     getEmailTemplate('relance_1an'),
@@ -153,6 +156,8 @@ export default async function AdminEmailsPage() {
     getEmailTemplate('lancement_syndicat'),
     getSyndicatsLancement(),
     getEmailTemplate('master_layout_test'),
+    getEmailTemplate(MODELES_AVIS_INACTIVITE.masquage),
+    getEmailTemplate(MODELES_AVIS_INACTIVITE.effacement),
   ])
 
   const sections = [
@@ -232,6 +237,22 @@ export default async function AdminEmailsPage() {
           variables: ['{{prenom}}', '{{nom}}', '{{solution_nom}}', '{{psc_link}}', '{{relance_num}}', '{{max_relances}}'],
           data: templateRelancePsc,
           defaultSujet: 'Finalisez votre évaluation de {{solution_nom}} avec ProSanté Connect',
+        },
+        {
+          id: MODELES_AVIS_INACTIVITE.masquage,
+          title: 'Annuaire — fiche bientôt masquée',
+          description: "Envoyé par la purge du dimanche 30 jours avant de masquer une fiche publiée sans connexion depuis 24 mois (adresse vérifiée seulement). Sans cet email parti, la fiche n'est pas masquée.",
+          variables: ['{{salutation}}', '{{date}}', '{{lien_fiche}}'],
+          data: templateAnnuaireMasquage,
+          defaultSujet: 'Votre fiche dans l’annuaire des confrères sera bientôt masquée',
+        },
+        {
+          id: MODELES_AVIS_INACTIVITE.effacement,
+          title: 'Annuaire — fiche bientôt effacée',
+          description: "Envoyé par la purge du dimanche 30 jours avant d'effacer une fiche sans connexion depuis 36 mois (adresse vérifiée seulement). Sans cet email parti, la fiche n'est pas effacée.",
+          variables: ['{{salutation}}', '{{date}}', '{{lien_fiche}}'],
+          data: templateAnnuaireEffacement,
+          defaultSujet: 'Votre fiche dans l’annuaire des confrères sera bientôt effacée',
         },
         {
           id: 'infos_mensuels',
