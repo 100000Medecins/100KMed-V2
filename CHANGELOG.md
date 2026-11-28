@@ -5,6 +5,15 @@
 
 ---
 
+## [2026-11-28] — Images de la signature de courriel servies de nouveau (en production)
+
+Demande de David : `https://www.100000medecins.org/images/Fontarabie/CSF-MG.gif` (image de sa signature de courriel) renvoyait 404 depuis le passage au nouveau site.
+
+- [public/images/Fontarabie/](public/images/Fontarabie/) : les 4 GIF du dossier de l'ancien site (`CSF.gif`, `CSF-MG.gif`, `CSF-IDE.gif`, `CSF-SF.gif`), repris à l'identique de `Documents\backup-www-gandi\htdocs\images\Fontarabie` (les deux autres copies dans `Downloads` sont identiques). Fichiers servis tels quels, sans redirection. `CSF-Ortho.gif` (dossier `SISA Fontarabie\Visuels\Site`) n'était pas sur l'ancien site : pas ajouté.
+- Commit `51c8dcb` sur `dev`, reporté sur `main` sans copie de travail (`256cf1e`, seules les 4 images ajoutées à `main`), Vercel « Production » `success`. Sur `www` : les 4 adresses répondent `200`, `image/gif`, aucune redirection, contenu identique aux originaux (SHA-256).
+
+---
+
 ## [2026-11-28] — Blog : taille choisie avant « Rédiger maintenant », réécriture plus courte / plus longue (en production)
 
 Demande de David : choisir la taille avant « Rédiger maintenant » (jusqu'ici seulement par « Ouvrir le formulaire ») et pouvoir réécrire un article déjà rédigé en plus long ou plus court.
