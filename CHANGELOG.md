@@ -5,9 +5,11 @@
 
 ---
 
-## [2026-11-29] — Blog : ordre des catégories et interrupteur « Sur le blog » dans l'admin (sur `dev`)
+## [2026-11-29] — Blog : ordre des catégories et interrupteur « Sur le blog » dans l'admin (en production)
 
 Demande de David : pouvoir changer l'ordre des catégories du blog depuis l'admin, et masquer une catégorie prévue qui n'a pas encore d'articles.
+
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`6f8c7b7`, arbre identique à `dev`), Vercel « Production » `success`. Sur `www` : `/blog` affiche les 4 filtres dans l'ordre ; `/admin/blog` sans jeton → formulaire de connexion seul ; connecté (lecture seule) : 4 lignes affichées, flèches extrêmes désactivées, aucune erreur JavaScript.
 
 - **SQL lancé par David** : `articles_categories.visible boolean NOT NULL DEFAULT true` (les 4 catégories existantes restent affichées). Droits posés au niveau de la table : colonne lisible par `anon` et `claude_readonly` sans GRANT ; écriture toujours impossible par l'API (seule politique RLS : lecture). Types régénérés = retouche manuelle faite avant (3 lignes `visible`).
 - [ArticleCategoriesManager](src/components/admin/ArticleCategoriesManager.tsx) : flèches monter / descendre en début de ligne (désactivées en haut et en bas de liste, et pendant un enregistrement) ; colonne « Sur le blog » avec interrupteur Affichée / Masquée. Mises à jour optimistes, retour à l'état précédent si l'enregistrement échoue. Migration au fil de l'eau : `Card`, `Input`.
