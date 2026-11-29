@@ -29,10 +29,11 @@ async function getArticles() {
 
 async function getCategories() {
   const supabase = createPublicClient()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (supabase as any)
+  // Catégories masquées dans l'admin (interrupteur « Sur le blog ») : pas de filtre
+  const { data } = await supabase
     .from('articles_categories')
     .select('id, nom, slug')
+    .eq('visible', true)
     .order('position', { ascending: true })
   return data ?? []
 }

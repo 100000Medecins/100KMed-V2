@@ -5,6 +5,18 @@
 
 ---
 
+## [2026-11-29] — Blog : ordre des catégories et interrupteur « Sur le blog » dans l'admin (sur `dev`)
+
+Demande de David : pouvoir changer l'ordre des catégories du blog depuis l'admin, et masquer une catégorie prévue qui n'a pas encore d'articles.
+
+- **SQL lancé par David** : `articles_categories.visible boolean NOT NULL DEFAULT true` (les 4 catégories existantes restent affichées). Droits posés au niveau de la table : colonne lisible par `anon` et `claude_readonly` sans GRANT ; écriture toujours impossible par l'API (seule politique RLS : lecture). Types régénérés = retouche manuelle faite avant (3 lignes `visible`).
+- [ArticleCategoriesManager](src/components/admin/ArticleCategoriesManager.tsx) : flèches monter / descendre en début de ligne (désactivées en haut et en bas de liste, et pendant un enregistrement) ; colonne « Sur le blog » avec interrupteur Affichée / Masquée. Mises à jour optimistes, retour à l'état précédent si l'enregistrement échoue. Migration au fil de l'eau : `Card`, `Input`.
+- [admin.ts](src/lib/actions/admin.ts) : `reorderArticleCategories` (positions 0..n-1 ; refusé si la liste reçue n'est pas exactement celle de la base, ex. catégorie ajoutée ailleurs entre-temps), `setArticleCategorieVisible` ; `createArticleCategorie` place la nouvelle catégorie en fin de liste (sa position restait vide). Les trois revalident `/admin/blog` et `/blog`.
+- [/blog](src/app/blog/page.tsx) : filtres limités aux catégories affichées (retrait du `as any`). Une catégorie masquée reste proposée dans le formulaire d'article (brouillons possibles) ; un article publié qui en fait partie reste listé avec le nom de sa catégorie.
+- Vérif : `tsc`, lint des fichiers touchés, `npm run build` (`/blog` reste `○`). Chrome sur le build local (base de production), **20 / 20** : ordre affiché = base, flèches extrêmes désactivées, descendre / monter enregistrés et conservés au rechargement, `/blog` suit l'ordre, Trucs & Astuces masquée puis réaffichée (filtre retiré puis remis, article toujours listé), catégorie d'essai créée en position 4 puis supprimée. Seules erreurs console : `/_vercel/insights/script.js` en 404 (n'existe que sur Vercel). Effet en base : positions remises à 0, 1, 2, 3 (Dossiers thématiques était à 4, même ordre), tout le reste comme avant.
+
+---
+
 ## [2026-11-28] — Images de la signature de courriel servies de nouveau (en production)
 
 Demande de David : `https://www.100000medecins.org/images/Fontarabie/CSF-MG.gif` (image de sa signature de courriel) renvoyait 404 depuis le passage au nouveau site.

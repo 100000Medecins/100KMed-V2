@@ -413,6 +413,7 @@ export type Database = {
           nom: string
           position: number | null
           slug: string
+          visible: boolean
         }
         Insert: {
           created_at?: string | null
@@ -420,6 +421,7 @@ export type Database = {
           nom: string
           position?: number | null
           slug: string
+          visible?: boolean
         }
         Update: {
           created_at?: string | null
@@ -427,6 +429,7 @@ export type Database = {
           nom?: string
           position?: number | null
           slug?: string
+          visible?: boolean
         }
         Relationships: []
       }
