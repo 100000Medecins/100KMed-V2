@@ -5,6 +5,18 @@
 
 ---
 
+## [2026-11-29] — Blog : ordre des catégories et interrupteur « Sur le blog » dans l'admin (sur `dev`)
+
+Demande de David : pouvoir changer l'ordre des catégories du blog depuis l'admin, et masquer une catégorie prévue qui n'a pas encore d'articles.
+
+- **SQL lancé par David** : `articles_categories.visible boolean NOT NULL DEFAULT true` (les 4 catégories existantes restent affichées). Droits posés au niveau de la table : colonne lisible par `anon` et `claude_readonly` sans GRANT ; écriture toujours impossible par l'API (seule politique RLS : lecture). Types régénérés = retouche manuelle faite avant (3 lignes `visible`).
+- [ArticleCategoriesManager](src/components/admin/ArticleCategoriesManager.tsx) : flèches monter / descendre en début de ligne (désactivées en haut et en bas de liste, et pendant un enregistrement) ; colonne « Sur le blog » avec interrupteur Affichée / Masquée. Mises à jour optimistes, retour à l'état précédent si l'enregistrement échoue. Migration au fil de l'eau : `Card`, `Input`.
+- [admin.ts](src/lib/actions/admin.ts) : `reorderArticleCategories` (positions 0..n-1 ; refusé si la liste reçue n'est pas exactement celle de la base, ex. catégorie ajoutée ailleurs entre-temps), `setArticleCategorieVisible` ; `createArticleCategorie` place la nouvelle catégorie en fin de liste (sa position restait vide). Les trois revalident `/admin/blog` et `/blog`.
+- [/blog](src/app/blog/page.tsx) : filtres limités aux catégories affichées (retrait du `as any`). Une catégorie masquée reste proposée dans le formulaire d'article (brouillons possibles) ; un article publié qui en fait partie reste listé avec le nom de sa catégorie.
+- Vérif : `tsc`, lint des fichiers touchés, `npm run build` (`/blog` reste `○`). Chrome sur le build local (base de production), **20 / 20** : ordre affiché = base, flèches extrêmes désactivées, descendre / monter enregistrés et conservés au rechargement, `/blog` suit l'ordre, Trucs & Astuces masquée puis réaffichée (filtre retiré puis remis, article toujours listé), catégorie d'essai créée en position 4 puis supprimée. Seules erreurs console : `/_vercel/insights/script.js` en 404 (n'existe que sur Vercel). Effet en base : positions remises à 0, 1, 2, 3 (Dossiers thématiques était à 4, même ordre), tout le reste comme avant.
+
+---
+
 ## [2026-11-28] — Images de la signature de courriel servies de nouveau (en production)
 
 Demande de David : `https://www.100000medecins.org/images/Fontarabie/CSF-MG.gif` (image de sa signature de courriel) renvoyait 404 depuis le passage au nouveau site.
@@ -31,7 +43,8 @@ Demande de David : choisir la taille avant « Rédiger maintenant » (jusqu'ici 
 
 Décisions de David du 28/11 sur les 4 points de la revue des CGU et de la charte ([note](docs/2026-11-19-annuaire-cgu-charte.md)) : identité PSC sans compte ni fiche effacée à 36 mois ; promesse « masquer sa position sur la carte » retirée (déjà fait dans `charte.html`) ; archives de sauvegarde limitées à 12 mois ; règles d'usage acceptées dans l'application. Puis accord sur la proposition « fiche masquée à 24 mois, effacée à 36, avec e-mail préalable ».
 
-### Fiche masquée à 24 mois sans connexion, effacée à 36 (sur `dev`, pas en production)
+### Fiche masquée à 24 mois sans connexion, effacée à 36 (en production le 29/11)
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`10ef523`, arbre identique à `dev`), Vercel « Production » `success`. Sur `www` : route de purge `401` sans secret (non déclenchée à la main, premier passage au cron du dimanche) ; `/admin/emails` sans jeton → page de connexion, aucune donnée. Aucune fiche concernée avant octobre 2028 (2 fiches, enregistrées les 08/11 et 14/11/2026).
 - **SQL lancé par David** : 3 colonnes sur `fiches_annuaire` (`inactivite_avis_masquage_le`, `inactivite_masquee_le`, `inactivite_avis_effacement_le`) ; déclencheur `annuaire_horodater_fiche` retouché : une mise à jour qui pose une de ces dates (écriture de la purge) garde `mise_a_jour`, sinon l'e-mail ou le masquage remettait le compteur à zéro. 3 colonnes et non 2 comme proposé : le masquage doit aussi être reconnu par le déclencheur. Constaté en base, types régénérés (seule différence : les 3 colonnes).
 - [purge-fiches.ts](src/lib/annuaire/purge-fiches.ts) `purgerFichesInactives`, appelée par la purge hebdomadaire avant celle des identités ([purge-donnees](src/app/api/cron/purge-donnees/route.ts), clés `fiches_avis_masquage`, `fiches_masquees`, `fiches_avis_effacement`, `fiches_effacees`, `fiches_erreurs`) :
   - connexion = dernière connexion PSC (site ou application) ou dernier enregistrement de la fiche ;

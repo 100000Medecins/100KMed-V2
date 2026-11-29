@@ -1,13 +1,21 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Plus, Pencil, Trash2, Check, X } from 'lucide-react'
-import { createArticleCategorie, updateArticleCategorie, deleteArticleCategorie } from '@/lib/actions/admin'
+import { Plus, Pencil, Trash2, Check, X, ChevronUp, ChevronDown } from 'lucide-react'
+import Card from '@/components/ui/Card'
+import Input from '@/components/ui/Input'
+import {
+  createArticleCategorie,
+  updateArticleCategorie,
+  deleteArticleCategorie,
+  reorderArticleCategories,
+  setArticleCategorieVisible,
+} from '@/lib/actions/admin'
 
-type Cat = { id: string; nom: string; slug: string; position: number | null }
+type Cat = { id: string; nom: string; slug: string; position: number | null; visible: boolean }
 
 function slugify(str: string) {
-  return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-')
+  return str.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-')
 }
 
 export default function ArticleCategoriesManager({ initialCategories }: { initialCategories: Cat[] }) {
@@ -55,27 +63,82 @@ export default function ArticleCategoriesManager({ initialCategories }: { initia
     })
   }
 
+  // Monte / descend d'un cran (optimiste, retour à l'ordre précédent si l'enregistrement échoue)
+  function move(index: number, delta: -1 | 1) {
+    const cible = index + delta
+    if (cible < 0 || cible >= categories.length) return
+    const precedent = categories
+    const suivant = [...categories]
+    ;[suivant[index], suivant[cible]] = [suivant[cible], suivant[index]]
+    setCategories(suivant)
+    setError(null)
+    startTransition(async () => {
+      const result = await reorderArticleCategories(suivant.map((c) => c.id))
+      if (result?.error) { setCategories(precedent); setError(result.error) }
+    })
+  }
+
+  function toggleVisible(cat: Cat) {
+    const visible = !cat.visible
+    const appliquer = (v: boolean) =>
+      setCategories((prev) => prev.map((c) => c.id === cat.id ? { ...c, visible: v } : c))
+    appliquer(visible)
+    setError(null)
+    startTransition(async () => {
+      const result = await setArticleCategorieVisible(cat.id, visible)
+      if (result?.error) { appliquer(!visible); setError(result.error) }
+    })
+  }
+
+  const flecheClasses = 'p-0.5 text-gray-400 hover:text-navy hover:bg-surface-light rounded transition-colors disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-gray-400'
+
   return (
-    <div className="bg-white rounded-card shadow-card overflow-hidden">
+    <Card padding="none">
       {error && <div className="px-6 py-3 bg-red-50 text-red-600 text-sm">{error}</div>}
 
       <table className="w-full">
         <thead>
           <tr className="border-b border-gray-100">
+            <th className="w-10 pl-4"><span className="sr-only">Ordre</span></th>
             <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nom</th>
             <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden sm:table-cell">Slug</th>
+            <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Sur le blog</th>
             <th className="text-right px-6 py-3"></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-50">
-          {categories.map((cat) => (
+          {categories.map((cat, index) => (
             <tr key={cat.id} className="hover:bg-surface-light transition-colors">
+              <td className="pl-4 py-2 align-middle">
+                <div className="flex flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={() => move(index, -1)}
+                    disabled={isPending || index === 0}
+                    className={flecheClasses}
+                    aria-label={`Monter « ${cat.nom} »`}
+                    title="Monter"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(index, 1)}
+                    disabled={isPending || index === categories.length - 1}
+                    className={flecheClasses}
+                    aria-label={`Descendre « ${cat.nom} »`}
+                    title="Descendre"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                </div>
+              </td>
               <td className="px-6 py-3">
                 {editingId === cat.id ? (
-                  <input
+                  <Input
+                    size="sm"
                     value={editNom}
                     onChange={(e) => { setEditNom(e.target.value); setEditSlug(slugify(e.target.value)) }}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-accent-blue/30"
                     autoFocus
                   />
                 ) : (
@@ -84,14 +147,40 @@ export default function ArticleCategoriesManager({ initialCategories }: { initia
               </td>
               <td className="px-6 py-3 hidden sm:table-cell">
                 {editingId === cat.id ? (
-                  <input
+                  <Input
+                    size="sm"
                     value={editSlug}
                     onChange={(e) => setEditSlug(e.target.value)}
-                    className="w-full text-xs font-mono border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-accent-blue/30"
+                    className="font-mono"
                   />
                 ) : (
                   <span className="text-xs font-mono text-gray-400">{cat.slug}</span>
                 )}
+              </td>
+              <td className="px-6 py-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={cat.visible}
+                    aria-label={`« ${cat.nom} » affichée dans les filtres du blog`}
+                    disabled={isPending}
+                    onClick={() => toggleVisible(cat)}
+                    title={cat.visible ? 'Affichée sur /blog — cliquer pour masquer' : 'Masquée sur /blog — cliquer pour afficher'}
+                    className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-accent-blue/30 ${
+                      cat.visible ? 'bg-rating-green' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        cat.visible ? 'translate-x-4' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                  <span className={`text-xs font-medium hidden md:inline ${cat.visible ? 'text-green-600' : 'text-gray-400'}`}>
+                    {cat.visible ? 'Affichée' : 'Masquée'}
+                  </span>
+                </div>
               </td>
               <td className="px-6 py-3 text-right">
                 {editingId === cat.id ? (
@@ -120,19 +209,21 @@ export default function ArticleCategoriesManager({ initialCategories }: { initia
           {/* Nouvelle catégorie */}
           {showNew && (
             <tr className="bg-accent-blue/5">
+              <td className="pl-4" />
               <td className="px-6 py-3">
-                <input
+                <Input
+                  size="sm"
                   value={newNom}
                   onChange={(e) => setNewNom(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); if (e.key === 'Escape') setShowNew(false) }}
                   placeholder="Nom de la catégorie"
-                  className="w-full text-sm border border-accent-blue/30 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-accent-blue/30"
                   autoFocus
                 />
               </td>
               <td className="px-6 py-3 hidden sm:table-cell">
                 <span className="text-xs font-mono text-gray-400">{slugify(newNom)}</span>
               </td>
+              <td className="px-6 py-3" />
               <td className="px-6 py-3 text-right">
                 <span className="inline-flex items-center gap-1">
                   <button onClick={handleCreate} disabled={isPending || !newNom.trim()} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-40">
@@ -157,6 +248,6 @@ export default function ArticleCategoriesManager({ initialCategories }: { initia
           Ajouter une catégorie
         </button>
       </div>
-    </div>
+    </Card>
   )
 }

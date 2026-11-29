@@ -1304,9 +1304,58 @@ export async function updateSiteConfig(cle: string, valeur: string) {
 export async function createArticleCategorie(nom: string, slug: string) {
   await assertAdminOuContenu()
   const supabase = createServiceRoleClient()
+  // Nouvelle catégorie placée en fin de liste
+  const { data: derniere } = await supabase
+    .from('articles_categories')
+    .select('position')
+    .order('position', { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle()
   const { error } = await supabase
     .from('articles_categories')
-    .insert({ id: randomUUID(), nom, slug })
+    .insert({ id: randomUUID(), nom, slug, position: (derniere?.position ?? -1) + 1 })
+  if (error) return { error: error.message }
+  revalidatePath('/admin/blog')
+  revalidatePath('/blog')
+}
+
+/** Ordre des filtres du blog : `orderedIds` doit contenir toutes les catégories, une fois chacune. */
+export async function reorderArticleCategories(orderedIds: string[]) {
+  await assertAdminOuContenu()
+  const supabase = createServiceRoleClient()
+  const { data: existantes, error: erreurLecture } = await supabase
+    .from('articles_categories')
+    .select('id')
+  if (erreurLecture) return { error: erreurLecture.message }
+  const ids = new Set((existantes ?? []).map((c) => c.id))
+  const listeComplete =
+    Array.isArray(orderedIds) &&
+    orderedIds.length === ids.size &&
+    new Set(orderedIds).size === ids.size &&
+    orderedIds.every((id) => ids.has(id))
+  if (!listeComplete) {
+    return { error: 'La liste des catégories a changé entre-temps : rechargez la page.' }
+  }
+  const resultats = await Promise.all(
+    orderedIds.map((id, index) =>
+      supabase.from('articles_categories').update({ position: index }).eq('id', id)
+    )
+  )
+  const echec = resultats.find((r) => r.error)
+  if (echec?.error) return { error: echec.error.message }
+  revalidatePath('/admin/blog')
+  revalidatePath('/blog')
+}
+
+/** Affiche ou masque la catégorie dans les filtres de /blog (les articles restent publiés). */
+export async function setArticleCategorieVisible(id: string, visible: boolean) {
+  await assertAdminOuContenu()
+  if (typeof visible !== 'boolean') return { error: 'Valeur invalide' }
+  const supabase = createServiceRoleClient()
+  const { error } = await supabase
+    .from('articles_categories')
+    .update({ visible })
+    .eq('id', id)
   if (error) return { error: error.message }
   revalidatePath('/admin/blog')
   revalidatePath('/blog')
