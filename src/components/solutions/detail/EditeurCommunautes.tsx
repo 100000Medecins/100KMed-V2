@@ -1,18 +1,22 @@
 import Link from 'next/link'
 import { Users, ExternalLink } from 'lucide-react'
+import Card from '@/components/ui/Card'
 import type { CommunautePublique } from '@/lib/db/solution-communautes'
 import { COMMUNAUTE_TYPE_META as TYPE_META } from './communauteTypeMeta'
 
 export type EditeurCommunautesGroup = {
   solutionNom: string
   solutionHref: string | null
+  /** Marque de la solution, rappelée sur la page d'une maison-mère. */
+  marqueNom?: string | null
   communautes: CommunautePublique[]
 }
 
 /**
  * Bloc agrégé des communautés d'utilisateurs de toutes les solutions d'un éditeur
- * (page `/editeur/[slug]`). Réutilise les communautés approuvées du module
- * `solution_communautes` — pas de donnée dédiée. Ne rend rien si aucune communauté.
+ * (page `/editeur/[slug]`, y compris les solutions de ses marques pour une maison-mère).
+ * Réutilise les communautés approuvées du module `solution_communautes` — pas de
+ * donnée dédiée. Ne rend rien si aucune communauté.
  */
 export default function EditeurCommunautes({ groups }: { groups: EditeurCommunautesGroup[] }) {
   const withCommunautes = groups.filter((g) => g.communautes.length > 0)
@@ -27,7 +31,7 @@ export default function EditeurCommunautes({ groups }: { groups: EditeurCommunau
 
       <div className="space-y-4">
         {withCommunautes.map((group) => (
-          <div key={group.solutionNom} className="bg-white rounded-card shadow-card overflow-hidden">
+          <Card key={group.solutionHref ?? group.solutionNom} padding="none">
             <div className="px-6 pt-5 pb-3">
               {group.solutionHref ? (
                 <Link href={group.solutionHref} className="text-sm font-bold text-navy hover:text-accent-blue transition-colors">
@@ -35,6 +39,9 @@ export default function EditeurCommunautes({ groups }: { groups: EditeurCommunau
                 </Link>
               ) : (
                 <span className="text-sm font-bold text-navy">{group.solutionNom}</span>
+              )}
+              {group.marqueNom && (
+                <span className="ml-2 text-xs text-gray-400">{group.marqueNom}</span>
               )}
             </div>
             <ul className="divide-y divide-gray-50 border-t border-gray-50">
@@ -65,7 +72,7 @@ export default function EditeurCommunautes({ groups }: { groups: EditeurCommunau
                 )
               })}
             </ul>
-          </div>
+          </Card>
         ))}
       </div>
     </section>

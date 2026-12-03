@@ -5,9 +5,27 @@
 
 ---
 
-## [2026-11-29] — Blog : ordre des catégories et interrupteur « Sur le blog » dans l'admin (sur `dev`)
+## [2026-12-03] — Page d'une maison-mère : marques du groupe et solutions regroupées par marque (sur `dev`)
+
+Demande de David : la page d'une maison-mère (Vidal, Olaqin…) n'affichait ni ses marques ni leurs solutions (« Solutions (0) » sur Vidal), alors que la page d'une marque renvoie bien vers sa maison-mère. Choix de David : libellé « Marques du groupe », communautés étendues au groupe.
+
+- [editeurs.ts](src/lib/db/editeurs.ts) `getEditeurWithSolutions` : renvoie aussi `marques` (éditeurs dont `parent_id` = cet éditeur, ordre alphabétique) et les solutions de l'éditeur **et** de ses marques (`.in('id_editeur', …)`), notes comprises. Type `EditeurParent` renommé `EditeurResume` ; requêtes typées (plus de `as any`).
+- [page éditeur](src/app/editeur/[slug]/page.tsx), si l'éditeur a des marques :
+  - encadré **« Marques du groupe »** à droite (logo, nom, nombre de solutions, lien vers la page de la marque), au même endroit que « Fait partie du groupe » sur la page d'une marque ;
+  - **« Solutions du groupe (N) »** : d'abord les solutions propres de la maison-mère, puis un bloc par marque (logo, nom, « Voir la page de l'éditeur ») ; une marque sans solution visible n'a pas de bloc, elle n'apparaît que dans l'encadré (Affid, Amedulo, AxiaM, MEDEXT) ;
+  - **communautés d'utilisateurs** de toutes les solutions du groupe, dans le même ordre, avec le nom de la marque à côté de la solution quand il diffère ([EditeurCommunautes](src/components/solutions/detail/EditeurCommunautes.tsx)).
+  - Pages des marques et des éditeurs sans groupe : inchangées. Migration au fil de l'eau : `Card` (carte maison-mère, mot de l'éditeur, communautés).
+- **Fraîcheur** : nouveau [revalidate-editeur.ts](src/lib/revalidate-editeur.ts) `revalidatePagesEditeurEtGroupe` — la page de la maison-mère est revalidée avec celle de la marque (solution enregistrée depuis l'espace éditeur, rattachement / détachement de solution dans l'admin, création d'éditeur) ; quand la fiche d'un éditeur change (admin, espace éditeur, suppression), aussi les pages de ses marques (son nom et son logo y figurent) et l'ancienne maison-mère si le rattachement change. La note « pas de cascade maison-mère » du 2026-08-19 n'est plus vraie. Chemins rares, jamais celui des évaluations.
+- AxiaM : éditeur gardé volontairement (historique, absorbé par CGM) ; la solution AxiAM reste rattachée à CompuGroup Medical (décision de David).
+- Vérif : `tsc`, lint des fichiers touchés (seuls avertissements `<img>`, comme le reste de la page), `npm run build` (`/editeur/[slug]` reste `●`). Build local (base de production, lecture seule) : Vidal (DrSanté 1, Weda 2 ; communautés Weda), Olaqin (Stellair Intégral, puis A10 Technologie → XMED ; Affid et Amedulo dans l'encadré seulement), Equasens (Calimed, ICT Solutions, Prokov 3), Orisha (5 + Follow), CompuGroup Medical (14 + Aatlantide) conformes ; Weda, DrSanté, Affid (encadré maison-mère, sans regroupement) et 2 éditeurs sans groupe inchangés ; captures bureau et mobile relues ; seule erreur console : `/_vercel/insights/script.js` en 404 (n'existe que sur Vercel).
+
+---
+
+## [2026-11-29] — Blog : ordre des catégories et interrupteur « Sur le blog » dans l'admin (en production)
 
 Demande de David : pouvoir changer l'ordre des catégories du blog depuis l'admin, et masquer une catégorie prévue qui n'a pas encore d'articles.
+
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`6f8c7b7`, arbre identique à `dev`), Vercel « Production » `success`. Sur `www` : `/blog` affiche les 4 filtres dans l'ordre ; `/admin/blog` sans jeton → formulaire de connexion seul ; connecté (lecture seule) : 4 lignes affichées, flèches extrêmes désactivées, aucune erreur JavaScript.
 
 - **SQL lancé par David** : `articles_categories.visible boolean NOT NULL DEFAULT true` (les 4 catégories existantes restent affichées). Droits posés au niveau de la table : colonne lisible par `anon` et `claude_readonly` sans GRANT ; écriture toujours impossible par l'API (seule politique RLS : lecture). Types régénérés = retouche manuelle faite avant (3 lignes `visible`).
 - [ArticleCategoriesManager](src/components/admin/ArticleCategoriesManager.tsx) : flèches monter / descendre en début de ligne (désactivées en haut et en bas de liste, et pendant un enregistrement) ; colonne « Sur le blog » avec interrupteur Affichée / Masquée. Mises à jour optimistes, retour à l'état précédent si l'enregistrement échoue. Migration au fil de l'eau : `Card`, `Input`.
