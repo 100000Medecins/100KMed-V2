@@ -5,9 +5,11 @@
 
 ---
 
-## [2026-12-03] — Page d'une maison-mère : marques du groupe et solutions regroupées par marque (sur `dev`)
+## [2026-12-03] — Page d'une maison-mère : marques du groupe et solutions regroupées par marque (en production)
 
 Demande de David : la page d'une maison-mère (Vidal, Olaqin…) n'affichait ni ses marques ni leurs solutions (« Solutions (0) » sur Vidal), alors que la page d'une marque renvoie bien vers sa maison-mère. Choix de David : libellé « Marques du groupe », communautés étendues au groupe.
+
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`e102785`, arbre identique à `dev`), Vercel « Production » `success`. Sur `www` : Vidal, Olaqin, Equasens, Orisha, CompuGroup Medical affichent l'encadré et les solutions par marque (mêmes résultats que l'essai local) ; Weda, Affid et A.D.SION inchangés.
 
 - [editeurs.ts](src/lib/db/editeurs.ts) `getEditeurWithSolutions` : renvoie aussi `marques` (éditeurs dont `parent_id` = cet éditeur, ordre alphabétique) et les solutions de l'éditeur **et** de ses marques (`.in('id_editeur', …)`), notes comprises. Type `EditeurParent` renommé `EditeurResume` ; requêtes typées (plus de `as any`).
 - [page éditeur](src/app/editeur/[slug]/page.tsx), si l'éditeur a des marques :
