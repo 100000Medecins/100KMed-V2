@@ -9,6 +9,7 @@ import { logActivity, ACTIVITY_TYPES, type ActivityDiff } from '@/lib/activity/l
 import { revalidatePath } from 'next/cache'
 import { normalizeContacts } from '@/lib/contacts'
 import { revalidateSolution } from '@/lib/revalidate-solution'
+import { revalidatePagesEditeurEtGroupe } from '@/lib/revalidate-editeur'
 import { buildSolutionSeoTitle } from '@/lib/seo/title'
 import type { ContactLigne } from '@/types/models'
 
@@ -37,16 +38,8 @@ async function revalidatePagesEditeur(
       .maybeSingle()
     if (cat?.slug) revalidatePath(`/solutions/${cat.slug}`)
   }
-  if (editeurId) {
-    const { data: ed } = await supabase
-      .from('editeurs')
-      .select('slug')
-      .eq('id', editeurId)
-      .maybeSingle()
-    // `/editeur/[slug]` ne liste que les solutions de CET éditeur (pas celles des filiales)
-    // → une seule page à revalider, pas de cascade maison-mère.
-    if (ed?.slug) revalidatePath(`/editeur/${ed.slug}`)
-  }
+  // La page de la maison-mère liste aussi les solutions de ses marques → revalidée avec.
+  await revalidatePagesEditeurEtGroupe(editeurId, {}, supabase)
 }
 
 /**
@@ -395,7 +388,7 @@ export async function updateEditeurByUser(
     // Événement résumé dans le flux de supervision (détail champ par champ : editeurs_edit_log)
     const { data: ed } = await supabase
       .from('editeurs')
-      .select('nom_commercial, slug')
+      .select('nom_commercial')
       .eq('id', editeurId)
       .single()
     await logActivity({
@@ -411,7 +404,8 @@ export async function updateEditeurByUser(
 
     // Ce chemin ne revalidait rien : un nom commercial, un logo ou un mot de l'éditeur
     // modifié ici mettait jusqu'à 1 h à apparaître sur sa page publique et sur l'annuaire.
-    if (ed?.slug) revalidatePath(`/editeur/${ed.slug}`)
+    // Nom et logo s'affichent aussi sur les pages du groupe (maison-mère et marques).
+    await revalidatePagesEditeurEtGroupe(editeurId, { marques: true }, supabase)
     revalidatePath('/editeurs')
   }
 }

@@ -2,8 +2,10 @@ import { createServerClient, createServiceRoleClient } from '@/lib/supabase/serv
 import type { Editeur } from '@/types/models'
 import { getNotesGlobalesRedac, getNotesUtilisateursGlobales, getNbNotesUtilisateurs } from '@/lib/db/solutions'
 
-/** Infos minimales de la maison-mère affichées sur la fiche éditeur. */
-export type EditeurParent = Pick<Editeur, 'id' | 'nom' | 'nom_commercial' | 'slug' | 'logo_url' | 'logo_titre'>
+/** Infos minimales d'un éditeur du même groupe (maison-mère ou marque) affichées sur la fiche éditeur. */
+export type EditeurResume = Pick<Editeur, 'id' | 'nom' | 'nom_commercial' | 'slug' | 'logo_url' | 'logo_titre'>
+
+const COLONNES_EDITEUR_RESUME = 'id, nom, nom_commercial, slug, logo_url, logo_titre'
 
 /**
  * Slugifie un nom d'éditeur (cohérent avec la migration SQL 2026-05-29).
@@ -74,27 +76,33 @@ export async function getEditeurById(id: string) {
  * Récupère un éditeur (par slug) avec toutes ses solutions.
  * Utilise le service role car la page éditeur est publique + ISR :
  * createServerClient lit cookies() ce qui est incompatible avec revalidate sur Next 16.
+ *
+ * Groupe d'éditeurs (`editeurs.parent_id`) :
+ * - `parent` : la maison-mère, si cet éditeur est une marque rachetée ;
+ * - `marques` : les éditeurs rattachés à cet éditeur, s'il est une maison-mère.
+ *   Les solutions renvoyées sont alors celles de l'éditeur ET de ses marques
+ *   (chacune porte son `id_editeur`, pour les regrouper à l'affichage).
  */
 export async function getEditeurWithSolutions(slug: string) {
   const supabase = createServiceRoleClient()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const editeurReq = (supabase as any).from('editeurs').select('*').eq('slug', slug).single()
-  const { data: editeurData, error: editeurErr } = await editeurReq
+  const { data: editeurData, error: editeurErr } = await supabase
+    .from('editeurs')
+    .select('*')
+    .eq('slug', slug)
+    .single()
   if (editeurErr) throw editeurErr
 
-  // Maison-mère (groupe) : si cet éditeur est une marque rachetée, on récupère
-  // les infos minimales de son parent pour afficher une carte « fait partie du groupe ».
-  let parent: EditeurParent | null = null
-  if (editeurData.parent_id) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: parentData } = await (supabase as any)
-      .from('editeurs')
-      .select('id, nom, nom_commercial, slug, logo_url, logo_titre')
-      .eq('id', editeurData.parent_id)
-      .single()
-    parent = (parentData as EditeurParent | null) ?? null
-  }
+  const [parentRes, marquesRes] = await Promise.all([
+    editeurData.parent_id
+      ? supabase.from('editeurs').select(COLONNES_EDITEUR_RESUME).eq('id', editeurData.parent_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from('editeurs').select(COLONNES_EDITEUR_RESUME).eq('parent_id', editeurData.id),
+  ])
+  const parent: EditeurResume | null = parentRes.data ?? null
+  const marques: EditeurResume[] = (marquesRes.data ?? []).sort((a, b) =>
+    (a.nom_commercial || a.nom || '').localeCompare(b.nom_commercial || b.nom || '', 'fr', { sensitivity: 'base' })
+  )
 
   // Ne lister que les solutions actives ET dont la catégorie est active.
   // INNER JOIN PostgREST via `categories!inner` pour que le filtre sur categorie.actif
@@ -102,7 +110,7 @@ export async function getEditeurWithSolutions(slug: string) {
   const { data: solutions, error: solErr } = await supabase
     .from('solutions')
     .select(`*, categorie:categories!inner(*)`)
-    .eq('id_editeur', editeurData.id)
+    .in('id_editeur', [editeurData.id, ...marques.map((m) => m.id)])
     .eq('actif', true)
     .eq('categorie.actif', true)
     .order('nom', { ascending: true })
@@ -113,23 +121,24 @@ export async function getEditeurWithSolutions(slug: string) {
   // IMPORTANT : passer le client service-role (cookies-free) aux helpers de notes.
   // Sinon ils appellent createServerClient() → cookies() → la page éditeur (publique + ISR
   // revalidate=3600) bascule « static → dynamic at runtime » → 500. cf editeurs.ts l.72-74.
-  const solutionIds = (solutions ?? []).map((s: { id: string }) => s.id)
+  const solutionIds = (solutions ?? []).map((s) => s.id)
   const [notesRedac, notesUser, nbNotesMap] = await Promise.all([
     getNotesGlobalesRedac(solutionIds, supabase),
     getNotesUtilisateursGlobales(solutionIds, supabase),
     getNbNotesUtilisateurs(solutionIds, supabase),
   ])
-  const solutionsEnrichies = (solutions ?? []).map((s: Record<string, unknown>) => ({
+  const solutionsEnrichies = (solutions ?? []).map((s) => ({
     ...s,
-    noteRedacBase5: notesRedac[s.id as string] ?? null,
-    noteUtilisateursBase5: notesUser[s.id as string] ?? null,
-    nbNotesUtilisateurs: nbNotesMap[s.id as string] ?? null,
+    noteRedacBase5: notesRedac[s.id] ?? null,
+    noteUtilisateursBase5: notesUser[s.id] ?? null,
+    nbNotesUtilisateurs: nbNotesMap[s.id] ?? null,
   }))
 
   return {
-    editeur: editeurData as Editeur,
+    editeur: editeurData,
     solutions: solutionsEnrichies,
     parent,
+    marques,
   }
 }
 

@@ -11,6 +11,7 @@ import { logActivity, ACTIVITY_TYPES } from '@/lib/activity/log'
 import { EMAIL_SENDER } from '@/lib/email/sender'
 import { normalizeContacts } from '@/lib/contacts'
 import { revalidateSolution } from '@/lib/revalidate-solution'
+import { revalidatePagesEditeurEtGroupe } from '@/lib/revalidate-editeur'
 import { lierPropositionAArticle } from '@/lib/actions/propositions-articles'
 import { supprimerFichiersDeLaVideo } from '@/lib/reseaux/fichiers'
 import { supprimerVisuelsDeLArticle } from '@/lib/reseaux/visuels-serveur'
@@ -938,6 +939,8 @@ export async function createEditeur(formData: FormData) {
   }).select('id').single()
   if (error) return { error: error.message }
   revalidatePath('/admin/editeurs')
+  // Rattaché à une maison-mère : il apparaît dans ses « Marques du groupe ».
+  await revalidatePagesEditeurEtGroupe(data.id, {}, supabase)
   const fromClaim = (formData.get('fromClaim') as string) || ''
   if (fromClaim) {
     redirect(`/admin/editeurs?tab=demandes&approveClaim=${encodeURIComponent(fromClaim)}&withEditeur=${encodeURIComponent(data.id)}`)
@@ -948,6 +951,8 @@ export async function createEditeur(formData: FormData) {
 export async function updateEditeur(id: string, formData: FormData) {
   await assertAdmin()
   const supabase = createServiceRoleClient()
+  // Maison-mère avant modification : si le rattachement change, sa page ne doit plus lister cet éditeur.
+  const { data: avant } = await supabase.from('editeurs').select('parent_id').eq('id', id).maybeSingle()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from('editeurs').update({
     nom: formData.get('nom') as string,
@@ -966,15 +971,18 @@ export async function updateEditeur(id: string, formData: FormData) {
   }).eq('id', id)
   if (error) return { error: error.message }
   revalidatePath('/admin/editeurs')
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: ed } = await (supabase as any).from('editeurs').select('slug').eq('id', id).single()
-  if (ed?.slug) revalidatePath(`/editeur/${ed.slug}`)
+  // Sa page, celle de sa maison-mère (ancienne et nouvelle) et celles de ses marques
+  // (nom et logo affichés dans leur encadré « Fait partie du groupe »).
+  await revalidatePagesEditeurEtGroupe(id, { marques: true, autresIds: [avant?.parent_id] }, supabase)
   redirect('/admin/editeurs')
 }
 
 export async function deleteEditeur(id: string) {
   await assertAdmin()
   const supabase = createServiceRoleClient()
+  // Avant la suppression (le groupe se lit sur la ligne) : la maison-mère et les marques
+  // affichent cet éditeur.
+  await revalidatePagesEditeurEtGroupe(id, { marques: true }, supabase)
   await supabase.from('editeurs').delete().eq('id', id)
   revalidatePath('/admin/editeurs')
 }
@@ -1007,9 +1015,7 @@ export async function attachSolutionToEditeur(solutionId: string, editeurId: str
   const supabase = createServiceRoleClient()
   await supabase.from('solutions').update({ id_editeur: editeurId }).eq('id', solutionId)
   revalidatePath(`/admin/editeurs/${editeurId}/modifier`)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: ed } = await (supabase as any).from('editeurs').select('slug').eq('id', editeurId).single()
-  if (ed?.slug) revalidatePath(`/editeur/${ed.slug}`)
+  await revalidatePagesEditeurEtGroupe(editeurId, {}, supabase)
 }
 
 /**
@@ -1020,9 +1026,7 @@ export async function detachSolutionFromEditeur(solutionId: string, editeurId: s
   const supabase = createServiceRoleClient()
   await supabase.from('solutions').update({ id_editeur: null }).eq('id', solutionId)
   revalidatePath(`/admin/editeurs/${editeurId}/modifier`)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: ed } = await (supabase as any).from('editeurs').select('slug').eq('id', editeurId).single()
-  if (ed?.slug) revalidatePath(`/editeur/${ed.slug}`)
+  await revalidatePagesEditeurEtGroupe(editeurId, {}, supabase)
 }
 
 // ────────────────────────────────────────────
