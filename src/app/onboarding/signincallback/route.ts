@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const sub = userInfo.sub as string
 
     if (!rpps && !sub) {
-      console.error('[PSC] ni RPPS ni sub dans userInfo', userInfo)
+      console.error('[PSC] ni RPPS ni sub dans userInfo ; champs reçus :', Object.keys(userInfo))
       return NextResponse.redirect(`${origin}/connexion?error=psc_no_identity`)
     }
 

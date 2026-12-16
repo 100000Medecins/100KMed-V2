@@ -36,8 +36,7 @@ async function logHandoff(
   detail?: string,
 ) {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (admin as any).from('psc_session_events').insert({
+    await admin.from('psc_session_events').insert({
       correlation_id: correlationId,
       step,
       user_id: userId,
@@ -131,8 +130,9 @@ export async function GET(request: Request) {
     const tokens = await exchangePscCode(code, callbackRedirectUri)
 
     // 2. Récupérer les infos utilisateur
+    // Ne jamais journaliser userInfo : nom, e-mail, RPPS et lieux d'exercice finiraient
+    // dans les journaux Vercel (retiré le 2026-12-16).
     const userInfo = await getPscUserInfo(tokens.access_token)
-    console.log('[PSC] userInfo complet:', JSON.stringify(userInfo, null, 2))
 
     const rpps = extractRpps(userInfo)
     const email = userInfo.email || null
@@ -145,7 +145,7 @@ export async function GET(request: Request) {
     const codeProfession = extractCodeProfession(userInfo)
 
     if (!rpps && !sub) {
-      console.error('[PSC] ni RPPS ni sub dans userInfo', userInfo)
+      console.error('[PSC] ni RPPS ni sub dans userInfo ; champs reçus :', Object.keys(userInfo))
       return NextResponse.redirect(`${origin}/connexion?error=psc_no_identity`)
     }
 
