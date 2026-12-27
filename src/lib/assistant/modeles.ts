@@ -20,12 +20,15 @@ export function estModeleAssistant(v: unknown): v is ModeleAssistant {
   return MODELES_ASSISTANT.some((m) => m.id === v)
 }
 
-export type ConsommationAssistant = { entree: number; ecritureCache: number; lectureCache: number; sortie: number }
+export type ConsommationAssistant = { entree: number; ecritureCache: number; lectureCache: number; sortie: number; recherchesWeb: number }
+
+/** 10 dollars les 1 000 recherches web. */
+const PRIX_RECHERCHE_WEB = 0.01
 
 /** Coût estimé en dollars (l'écriture du cache est facturée 1,25 fois l'entrée). */
 export function coutEstime(modele: ModeleAssistant, c: ConsommationAssistant): number {
   const m = MODELES_ASSISTANT.find((x) => x.id === modele)!
-  return (c.entree * m.entree + c.ecritureCache * m.entree * 1.25 + c.lectureCache * m.lectureCache + c.sortie * m.sortie) / 1e6
+  return (c.entree * m.entree + c.ecritureCache * m.entree * 1.25 + c.lectureCache * m.lectureCache + c.sortie * m.sortie) / 1e6 + c.recherchesWeb * PRIX_RECHERCHE_WEB
 }
 
 export const QUESTION_MAX = 1000

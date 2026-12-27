@@ -7,7 +7,8 @@
  *   - critères `archived` et `nps` exclus : leurs moyennes « base 5 » héritées de l'ancien site ne
  *     sont pas sur 5 (de -0,5 à 9,5) ;
  *   - une moyenne à 0 veut dire « non noté » ;
- *   - ni prix (affichage abandonné le 2026-11-26, données partielles) ni mot de l'éditeur.
+ *   - ni prix enregistrés en base (partiels, affichage abandonné le 2026-11-26) ni mot de l'éditeur.
+ *     Les tarifs viennent du site de l'éditeur, au moment de la question (`lib/ai/assistant-web.ts`).
  */
 import 'server-only'
 import { createPublicClient, createServiceRoleClient } from '@/lib/supabase/server'
@@ -28,6 +29,8 @@ type Logiciel = {
   categorieId: string
   lien: string
   editeur: string | null
+  /** Domaines du logiciel et de son éditeur, seuls sites où chercher son tarif. */
+  sites: string[]
   note: number | null
   nbAvis: number
 }
@@ -67,11 +70,27 @@ function exiger<T>({ data, error }: { data: T | null; error: { message: string }
   return data
 }
 
+// Hébergeurs partagés entre plusieurs sites ou sociétés : on garde alors le sous-domaine exact.
+const DOMAINES_PARTAGES = ['google.com', 'microsoft.com', 'site.com', 'wixsite.com', 'corse-esante.fr', 'cnge.fr']
+
+/** « https://info.doctolib.fr/tarifs » → « doctolib.fr » (tous ses sous-domaines sont alors couverts). */
+function domaine(adresse: string | null | undefined): string | null {
+  if (!adresse?.trim()) return null
+  try {
+    const hote = new URL(/^https?:\/\//i.test(adresse) ? adresse : `https://${adresse}`).hostname.replace(/^www\./, '')
+    const principal = hote.split('.').slice(-2).join('.')
+    if (!principal.includes('.')) return null
+    return DOMAINES_PARTAGES.includes(principal) ? hote : principal
+  } catch {
+    return null
+  }
+}
+
 export async function chargerCatalogue(): Promise<Catalogue> {
   const supabase = createPublicClient()
   const [categoriesR, solutionsR, criteresR, etiquettesR, articlesR] = await Promise.all([
     supabase.from('categories').select('id, nom, slug').eq('actif', true).order('position').order('id'),
-    supabase.from('solutions').select('id, nom, slug, id_categorie, editeur:editeurs(nom, nom_commercial)').eq('actif', true).order('nom').order('id'),
+    supabase.from('solutions').select('id, nom, slug, id_categorie, website, editeur:editeurs(nom, nom_commercial, website)').eq('actif', true).order('nom').order('id'),
     supabase.from('criteres').select('id, identifiant_tech, nom_court, nom_long, question, type, id_categorie, parent_id').order('identifiant_tech').order('id'),
     supabase.from('tags').select('id, libelle, id_categorie, is_separator').order('ordre').order('id'),
     supabase.from('articles').select('titre, slug, extrait, meta_description, date_publication').eq('statut', 'publié').order('date_publication', { ascending: false }),
@@ -94,6 +113,7 @@ export async function chargerCatalogue(): Promise<Catalogue> {
       categorieId: cat.id,
       lien: `/solutions/${cat.slug}/${s.slug}`,
       editeur: s.editeur?.nom_commercial || s.editeur?.nom || null,
+      sites: [...new Set([s.website, s.editeur?.website].flatMap((u) => domaine(u) ?? []))],
       note: notes[s.id] || null,
       nbAvis: nbAvis[s.id] ?? 0,
     }]
@@ -174,7 +194,7 @@ function trouverCategorie(c: Catalogue, slug: unknown): Categorie {
   return cat
 }
 
-function trouverLogiciel(c: Catalogue, slug: string): Logiciel {
+export function trouverLogiciel(c: Catalogue, slug: string): Logiciel {
   const l = c.logiciels.find((x) => x.slug === slug) ?? c.logiciels.find((x) => normaliser(x.nom) === normaliser(slug))
   if (!l) throw new ParametreInvalide(`Logiciel inconnu : ${slug}. Utilise l'identifiant entre parenthèses du catalogue.`)
   return l

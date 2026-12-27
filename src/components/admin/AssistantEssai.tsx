@@ -21,6 +21,8 @@ const EXEMPLES = [
   'Quelle IA scribe fait gagner le plus de temps ?',
   'Quel logiciel fonctionne bien sur Mac ?',
   'Comment toucher toute la prime DONUM ?',
+  'Combien coûte Weda ?',
+  'Que doit apporter le Ségur vague 2 à mon logiciel, et pour quand ?',
 ]
 
 const NOMS_RECHERCHES: Record<string, string> = {
@@ -28,6 +30,8 @@ const NOMS_RECHERCHES: Record<string, string> = {
   lire_fiches: 'Lecture de fiches',
   chercher_commentaires: 'Commentaires des médecins',
   lire_articles: 'Articles du blog',
+  chercher_tarif: 'Web : site de l’éditeur',
+  chercher_regles: 'Web : ANS, Assurance Maladie, Légifrance',
 }
 
 type Reponse = {
@@ -123,6 +127,7 @@ export default function AssistantEssai() {
                 <li>
                   Tokens : {nombre(e.consommation.entree + e.consommation.ecritureCache)} lus,{' '}
                   {nombre(e.consommation.lectureCache)} relus en cache, {nombre(e.consommation.sortie)} écrits
+                  {e.consommation.recherchesWeb > 0 && ` · ${e.consommation.recherchesWeb} recherche(s) web`}
                 </li>
               </ul>
             </details>
