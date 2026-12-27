@@ -5,6 +5,19 @@
 
 ---
 
+## [2026-12-27] — Assistant sur les logiciels en langage naturel, version d'essai dans l'admin (sur `dev`)
+
+Demande de David : reprendre sans Bayes Impact l'idée de poser des questions sur les logiciels en langage naturel. Ni consignes ni code récupérables chez eux : tout est écrit ici.
+
+- Page [/admin/assistant](src/app/admin/assistant/page.tsx) (admin complet seulement, rien d'enregistré) : exemples de questions, questions de suivi, choix du modèle (Opus 5.6 par défaut, Sonnet 5.6, Haiku 5.5), et sous chaque réponse la durée, le coût estimé et les recherches faites. Route [/api/admin/assistant](src/app/api/admin/assistant/route.ts).
+- [donnees.ts](src/lib/assistant/donnees.ts) : catalogue (logiciels, critères, étiquettes, articles publiés) placé dans les consignes, et quatre recherches que le modèle choisit (classer, lire des fiches, chercher dans les commentaires, lire des articles) ; il n'écrit jamais de SQL. Évaluations publiées seulement, sans nom, pseudo, email ni RPPS (spécialité et année gardées). Classement à partir de 5 avis par critère.
+- **Critères `archived` et `nps` exclus** : leurs `moyenne_utilisateurs_base5` héritées de Firebase ne sont pas sur 5 (de -0,5 à 9,5). Ne pas les utiliser telles quelles ailleurs. Prix et mot de l'éditeur exclus aussi.
+- [assistant.ts](src/lib/ai/assistant.ts) : consignes (champ limité au site, sources, chiffres avec nombre d'avis, neutralité, pas de médecin nommé) et boucle d'appels ; tout lien absent du catalogue est retiré de la réponse.
+- Vérif : `tsc`, lint, `npm run build`. 38 réponses sur le build local (base de production, lecture seule) : hors sujet, conseil médical, prix et demande de noms de médecins refusés ; contrôle automatique de 9 réponses, 54 notes citées sur 54 retrouvées en base ; route sans session `401` ; page essayée dans Chrome, bureau et mobile. Haiku a donné quelques formulations inexactes. Coût moyen d'une question avec recherche : 13 centimes de dollar (Opus), 5 (Sonnet), 0,2 (Haiku).
+- Avant toute ouverture aux médecins : limite par visiteur, plafond de dépense, relecture de la charte.
+
+---
+
 ## [2026-12-03] — Page d'une maison-mère : marques du groupe et solutions regroupées par marque (en production)
 
 Demande de David : la page d'une maison-mère (Vidal, Olaqin…) n'affichait ni ses marques ni leurs solutions (« Solutions (0) » sur Vidal), alors que la page d'une marque renvoie bien vers sa maison-mère. Choix de David : libellé « Marques du groupe », communautés étendues au groupe.

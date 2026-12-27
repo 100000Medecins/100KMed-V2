@@ -30,7 +30,7 @@ export type ResultatAccroches = { ok: true; accroches: string[] } | { ok: false;
 const ENTITES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', ndash: '–', mdash: '—' }
 
 /** Texte lisible d'un contenu HTML d'article (balises retirées, entités décodées). */
-function texteBrut(html: string): string {
+export function texteBrut(html: string): string {
   return html
     .replace(/<(br|\/p|\/h[1-6]|\/li|\/blockquote)\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
