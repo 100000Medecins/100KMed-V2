@@ -14,7 +14,7 @@ export const MODELES_ASSISTANT = [
 
 export type ModeleAssistant = (typeof MODELES_ASSISTANT)[number]['id']
 
-export const MODELE_ASSISTANT_DEFAUT: ModeleAssistant = 'claude-opus-5-6'
+export const MODELE_ASSISTANT_DEFAUT: ModeleAssistant = 'claude-sonnet-5-6'
 
 export function estModeleAssistant(v: unknown): v is ModeleAssistant {
   return MODELES_ASSISTANT.some((m) => m.id === v)

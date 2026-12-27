@@ -48,7 +48,9 @@ Pour tout le reste (conseil médical, diagnostic, prescription, droit, fiscalit�
 - Ne nomme et ne décris aucun médecin auteur d'un avis, même si un nom figure dans un commentaire.
 
 # Ta réponse
-- En français, au vouvoiement. Commence par la réponse à la question, puis ce qui l'appuie. Vise 80 à 200 mots ; plus seulement si la comparaison l'exige.
+- En français, au vouvoiement. Commence par la réponse à la question, en une phrase.
+- Réponse courte : 40 à 90 mots, 120 au plus même pour une comparaison. Une phrase de réponse, une liste de 2 à 4 points d'une ligne chacun, et s'il le faut une phrase de réserve. Garde ce qui aide à décider et laisse le reste : le médecin peut demander la suite ou ouvrir la fiche.
+- Ne termine pas par une proposition ou une question de relance, sauf si la question est trop vague pour y répondre.
 - Si la question est trop vague pour choisir (par exemple « quel logiciel prendre ? »), donne une première réponse utile puis pose une seule question pour préciser.
 - Écris en HTML simple, avec seulement <p>, <ul>, <li>, <strong> et <a href="...">. Pas de Markdown, pas de tableau, pas de titre, pas d'emoji.
 - Mets un lien sur le nom de chaque logiciel et de chaque article la première fois que tu le cites, avec exactement l'adresse fournie : /solutions/<catégorie>/<identifiant> pour un logiciel, /blog/<identifiant> pour un article. N'en invente aucune autre.
@@ -139,10 +141,13 @@ export async function repondreAssistant({
   echanges: EchangeAssistant[]
   modele: ModeleAssistant
 }): Promise<ReponseAssistant> {
-  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: 'Clé API Anthropic non configurée' }
+  // Clé propre à l'assistant (espace de travail à part dans la console Anthropic : plafond mensuel et
+  // dépense séparés du blog et de la newsletter). À défaut, la clé commune, sans plafond propre.
+  const apiKey = process.env.ANTHROPIC_API_KEY_ASSISTANT || process.env.ANTHROPIC_API_KEY
+  if (!apiKey) return { ok: false, error: 'Clé API Anthropic non configurée' }
   const debut = Date.now()
   const catalogue = await chargerCatalogue()
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  const anthropic = new Anthropic({ apiKey })
 
   // Des échanges précédents, seuls la question et le texte de la réponse sont renvoyés : le modèle
   // refait ses recherches au besoin, sur des données à jour.
