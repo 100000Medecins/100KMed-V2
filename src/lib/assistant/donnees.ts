@@ -223,7 +223,8 @@ async function classerLogiciels(c: Catalogue, p: Record<string, unknown>) {
       return t.id
     })
     const poses = exiger(await createPublicClient().from('solutions_tags').select('id_solution, id_tag').in('id_tag', voulues))
-    logiciels = logiciels.filter((l) => voulues.every((id) => poses.some((x) => x.id_tag === id && x.id_solution === l.id)))
+    const porte = (l: Logiciel, id: string) => poses.some((x) => x.id_tag === id && x.id_solution === l.id)
+    logiciels = logiciels.filter((l) => (p.etiquettes_au_choix === true ? voulues.some((id) => porte(l, id)) : voulues.every((id) => porte(l, id))))
   }
 
   const notes = new Map<string, { note: number; nb_avis: number }>()
@@ -268,6 +269,22 @@ async function classerLogiciels(c: Catalogue, p: Record<string, unknown>) {
   })
 
   const classes = trier(lignes.filter((x) => x.fiable))
+
+  // Étiquettes et points faibles à côté des notes : un logiciel bien noté peut ne pas convenir
+  // (maison de santé, Mac…), et le modèle ne va pas toujours ouvrir la fiche pour le voir.
+  const idsClasses = classes.map((x) => x.l.id)
+  const supabase = createPublicClient()
+  const [posees, avisRedac] = idsClasses.length
+    ? await Promise.all([
+        toutesLesLignes((de, a) => supabase.from('solutions_tags').select('id_solution, id_tag').in('id_solution', idsClasses).order('id').range(de, a)),
+        supabase.from('solutions').select('id, evaluation_redac_points_faibles').in('id', idsClasses).then(exiger),
+      ])
+    : [[], []]
+  const contexte = (l: Logiciel) => ({
+    etiquettes: posees.filter((t) => t.id_solution === l.id).flatMap((t) => c.etiquettes.find((e) => e.id === t.id_tag)?.libelle ?? []),
+    points_faibles_selon_la_redaction: avisRedac.find((s) => s.id === l.id)?.evaluation_redac_points_faibles ?? undefined,
+  })
+
   const fragiles = trier(lignes.filter((x) => !x.fiable && x.note_sur_au_moins_un_critere))
   const muets = lignes.filter((x) => !x.note_sur_au_moins_un_critere)
   return {
@@ -276,7 +293,7 @@ async function classerLogiciels(c: Catalogue, p: Record<string, unknown>) {
       const crit = criteres.find((x) => x.cle === cle)
       return { cle, question: crit ? crit.question || crit.nom : 'note globale' }
     }),
-    classement: classes.map((x, i) => ({ rang: i + 1, ...sortir(x) })),
+    classement: classes.map((x, i) => ({ rang: i + 1, ...sortir(x), ...contexte(x.l) })),
     trop_peu_d_avis_pour_classer: fragiles.map(sortir),
     sans_aucune_note_sur_ces_criteres: muets.map((x) => x.l.nom),
     seuil: `classement à partir de ${AVIS_MINIMUM} avis sur chaque critère demandé`,

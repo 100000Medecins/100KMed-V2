@@ -42,18 +42,22 @@ function lireQuestionGardee(): string {
   }
 }
 
-function lireEchanges(userId: string): EchangeAssistant[] {
+/** `id` tiré au hasard : relie une question à ses suites, pas au médecin. */
+type Conversation = { id: string; echanges: EchangeAssistant[] }
+
+function lireConversation(userId: string): Conversation {
   try {
-    const garde = JSON.parse(sessionStorage.getItem(CLE_ECHANGES) ?? 'null') as { userId?: string; echanges?: EchangeAssistant[] } | null
-    return garde?.userId === userId && Array.isArray(garde.echanges) ? garde.echanges : []
+    const garde = JSON.parse(sessionStorage.getItem(CLE_ECHANGES) ?? 'null') as ({ userId?: string } & Partial<Conversation>) | null
+    if (garde?.userId === userId && garde.id && Array.isArray(garde.echanges)) return { id: garde.id, echanges: garde.echanges }
   } catch {
-    return []
+    // Contenu illisible : nouvelle conversation.
   }
+  return { id: crypto.randomUUID(), echanges: [] }
 }
 
-function garderEchanges(userId: string, echanges: EchangeAssistant[]) {
+function garderConversation(userId: string, conversation: Conversation) {
   try {
-    sessionStorage.setItem(CLE_ECHANGES, JSON.stringify({ userId, echanges }))
+    sessionStorage.setItem(CLE_ECHANGES, JSON.stringify({ userId, ...conversation }))
   } catch {
     // Stockage refusé par le navigateur : la conversation vit seulement dans la page.
   }
@@ -63,7 +67,7 @@ export default function AssistantMedecin() {
   const { user, loading } = useAuth()
   const userId = user?.id ?? null
   const [etat, setEtat] = useState<Etat | null>(null)
-  const [echanges, setEchanges] = useState<EchangeAssistant[]>([])
+  const [{ id: conversation, echanges }, setConversation] = useState<Conversation>({ id: '', echanges: [] })
   const [question, setQuestion] = useState('')
   const [enCours, setEnCours] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -77,7 +81,7 @@ export default function AssistantMedecin() {
       const recu = res?.ok ? ((await res.json().catch(() => null)) as Etat | null) : null
       if (annule) return
       setEtat(recu ?? { connecte: !!userId })
-      setEchanges(userId ? lireEchanges(userId) : [])
+      setConversation(userId ? lireConversation(userId) : { id: '', echanges: [] })
       if (userId) {
         const gardee = lireQuestionGardee()
         if (gardee) setQuestion((q) => q || gardee)
@@ -108,15 +112,15 @@ export default function AssistantMedecin() {
       const res = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q, echanges: echanges.slice(-ECHANGES_MAX) }),
+        body: JSON.stringify({ question: q, conversation, echanges: echanges.slice(-ECHANGES_MAX) }),
       })
       const data = await res.json().catch(() => null)
       if (res.status === 401) return seConnecter(q)
       if (data?.code === 'limite') setEtat((e) => e && { ...e, restantes: { jour: 0, mois: e.restantes?.mois ?? 0 } })
       if (!res.ok || !data?.reponse) throw new Error(data?.error ?? 'La réponse n’est pas arrivée. Réessayez.')
-      const suite = [...echanges, { question: q, reponse: data.reponse as string }]
-      setEchanges(suite)
-      garderEchanges(userId, suite)
+      const suite: Conversation = { id: conversation, echanges: [...echanges, { question: q, reponse: data.reponse as string }] }
+      setConversation(suite)
+      garderConversation(userId, suite)
       setEtat((e) => e && { ...e, restantes: data.restantes })
     } catch (e) {
       setErreur(e instanceof TypeError ? 'Connexion interrompue. Réessayez.' : e instanceof Error ? e.message : 'Erreur inconnue')
@@ -200,7 +204,12 @@ export default function AssistantMedecin() {
             <div className="ml-auto flex flex-wrap gap-2">
               {echanges.length > 0 && userId && (
                 <Button type="button" variant="ghost" size="md" disabled={!!enCours} leftIcon={<RotateCcw className="w-4 h-4" />}
-                  onClick={() => { setEchanges([]); garderEchanges(userId, []); setErreur(null) }}>
+                  onClick={() => {
+                    const vide = { id: crypto.randomUUID(), echanges: [] }
+                    setConversation(vide)
+                    garderConversation(userId, vide)
+                    setErreur(null)
+                  }}>
                   Nouvelle conversation
                 </Button>
               )}
@@ -219,7 +228,8 @@ export default function AssistantMedecin() {
       <p className="text-xs text-gray-500 leading-relaxed">
         Les réponses sont rédigées par une intelligence artificielle (Claude, de la société Anthropic) à partir des avis publiés
         sur le site : elle peut se tromper, vérifiez avant de décider. Votre question lui est transmise sans votre nom ;
-        n’y mettez aucune donnée de patient. Nous comptons vos questions, nous n’en gardons pas le texte.
+        n’y mettez aucun nom ni donnée de patient. Nous gardons les questions et les réponses 12 mois, sans votre nom, pour
+        améliorer l’outil.
       </p>
     </div>
   )

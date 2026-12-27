@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { repondreAssistant } from '@/lib/ai/assistant'
+import { garderEchange } from '@/lib/assistant/echanges'
 import { cloturerQuestion, questionsRestantes, reserverQuestion, QUESTIONS_PAR_JOUR, QUESTIONS_PAR_MOIS } from '@/lib/assistant/limites'
 import { MODELE_ASSISTANT_DEFAUT } from '@/lib/assistant/modeles'
 import { lireDemande } from '@/lib/assistant/requete'
 import { getAssistantActif } from '@/lib/db/settings'
 import { createServerClient, createServiceRoleClient } from '@/lib/supabase/server'
+import type { Json } from '@/types/database'
 
 /**
  * Assistant sur les logiciels, ouvert aux médecins : compte avec RPPS, limites par jour et par mois,
@@ -13,6 +15,8 @@ import { createServerClient, createServiceRoleClient } from '@/lib/supabase/serv
 export const maxDuration = 300
 
 const INDISPONIBLE = "L'assistant est momentanément indisponible. Réessayez dans quelques minutes."
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 const refus = (status: number, code: string, error: string) => NextResponse.json({ code, error }, { status })
 
@@ -48,7 +52,8 @@ export async function POST(req: Request) {
     console.error('[api:assistant] ANTHROPIC_API_KEY_ASSISTANT manquante')
     return refus(503, 'indisponible', INDISPONIBLE)
   }
-  const demande = lireDemande(await req.json().catch(() => null))
+  const corps = await req.json().catch(() => null)
+  const demande = lireDemande(corps)
   if ('error' in demande) return refus(400, 'invalide', demande.error)
 
   let reservation: Awaited<ReturnType<typeof reserverQuestion>>
@@ -79,10 +84,19 @@ export async function POST(req: Request) {
     if (r.cause === 'plafond') return refus(503, 'plafond', "L'assistant a atteint son budget du mois. Il sera de retour au début du mois prochain.")
     return refus(503, 'indisponible', INDISPONIBLE)
   }
-  await cloturerQuestion(id, {
-    statut: 'repondue',
-    cout_dollars: Math.round(r.coutDollars * 1e4) / 1e4,
-    recherches_web: r.consommation.recherchesWeb,
-  })
+  await Promise.all([
+    cloturerQuestion(id, {
+      statut: 'repondue',
+      cout_dollars: Math.round(r.coutDollars * 1e4) / 1e4,
+      recherches_web: r.consommation.recherchesWeb,
+    }),
+    garderEchange({
+      conversation: typeof corps?.conversation === 'string' && UUID.test(corps.conversation) ? corps.conversation : null,
+      rang: demande.echanges.length + 1,
+      question: demande.question,
+      reponse: r.reponse,
+      recherches: r.recherches as Json,
+    }),
+  ])
   return NextResponse.json({ reponse: r.reponse, restantes })
 }

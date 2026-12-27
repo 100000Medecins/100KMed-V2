@@ -32,6 +32,8 @@ export function coutEstime(modele: ModeleAssistant, c: ConsommationAssistant): n
 }
 
 export const QUESTION_MAX = 1000
+/** Taille des informations saisies dans l'admin, relues à chaque question. */
+export const INFOS_MAX = 4000
 /** Échanges précédents renvoyés au modèle pour les questions de suivi. */
 export const ECHANGES_MAX = 6
 

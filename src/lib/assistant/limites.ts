@@ -1,7 +1,7 @@
 /**
  * Limites de l'assistant ouvert aux médecins : 5 questions par jour et 30 par mois (calendrier de
- * Paris). Une ligne par question dans `assistant_questions` : qui, quand, coût estimé. Le texte de
- * la question et celui de la réponse ne sont pas enregistrés.
+ * Paris). Une ligne par question dans `assistant_questions` : qui, quand, coût estimé. Le texte est
+ * gardé ailleurs, sans lien avec le médecin (`echanges.ts`).
  */
 import 'server-only'
 import { createServiceRoleClient } from '@/lib/supabase/server'

@@ -1,11 +1,19 @@
 export const dynamic = 'force-dynamic'
 
+import AssistantEchanges from '@/components/admin/AssistantEchanges'
 import AssistantEssai from '@/components/admin/AssistantEssai'
+import AssistantInfos from '@/components/admin/AssistantInfos'
 import AssistantInterrupteur from '@/components/admin/AssistantInterrupteur'
-import { assistantToujoursAffiche, getAssistantActifEnBase } from '@/lib/db/settings'
+import Card from '@/components/ui/Card'
+import { derniersEchanges } from '@/lib/assistant/echanges'
+import { assistantToujoursAffiche, getAssistantActifEnBase, getAssistantInfos } from '@/lib/db/settings'
 
 export default async function AdminAssistantPage() {
-  const actif = await getAssistantActifEnBase()
+  const [actif, infos, echanges] = await Promise.all([
+    getAssistantActifEnBase(),
+    getAssistantInfos(),
+    derniersEchanges(100).catch((e: unknown) => { console.error('[admin/assistant]', e); return null }),
+  ])
   return (
     <div>
       <div className="mb-8">
@@ -15,8 +23,9 @@ export default async function AdminAssistantPage() {
           l&apos;éditeur) et les règles officielles (ANS, Assurance Maladie, Légifrance).
         </p>
       </div>
-      <div className="max-w-3xl mb-10">
+      <div className="max-w-3xl mb-10 space-y-6">
         <AssistantInterrupteur initial={actif} toujoursAfficheIci={assistantToujoursAffiche()} />
+        <AssistantInfos initial={infos} />
       </div>
       <div className="mb-4">
         <h2 className="text-lg font-bold text-navy">Essayer</h2>
@@ -25,6 +34,13 @@ export default async function AdminAssistantPage() {
         </p>
       </div>
       <AssistantEssai />
+      <div className="max-w-3xl mt-10">
+        <h2 className="text-lg font-bold text-navy">Questions des médecins</h2>
+        <p className="text-sm text-gray-500 mt-1 mb-4">Les 100 dernières, sans le nom du médecin, gardées 12 mois.</p>
+        {echanges
+          ? <AssistantEchanges echanges={echanges} />
+          : <Card><p className="text-sm text-red-600">Lecture impossible : la table assistant_echanges existe-t-elle ?</p></Card>}
+      </div>
     </div>
   )
 }

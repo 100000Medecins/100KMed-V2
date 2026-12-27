@@ -350,6 +350,36 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_echanges: {
+        Row: {
+          conversation: string | null
+          id: string
+          jour: string
+          question: string
+          rang: number
+          recherches: Json
+          reponse: string
+        }
+        Insert: {
+          conversation?: string | null
+          id?: string
+          jour?: string
+          question: string
+          rang?: number
+          recherches?: Json
+          reponse: string
+        }
+        Update: {
+          conversation?: string | null
+          id?: string
+          jour?: string
+          question?: string
+          rang?: number
+          recherches?: Json
+          reponse?: string
+        }
+        Relationships: []
+      }
       assistant_questions: {
         Row: {
           cout_dollars: number | null

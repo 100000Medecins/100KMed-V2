@@ -1,6 +1,6 @@
 import { createServiceRoleClient } from '@/lib/supabase/server'
 
-export type AppSettingKey = 'display_prix_front' | 'display_contacts_commerciaux' | 'annuaire_actif' | 'assistant_actif'
+export type AppSettingKey = 'display_prix_front' | 'display_contacts_commerciaux' | 'annuaire_actif' | 'assistant_actif' | 'assistant_infos'
 
 /**
  * Lit une cle de reglage globale.
@@ -86,6 +86,12 @@ export function assistantToujoursAffiche(): boolean {
 /** Interrupteur `assistant_actif` en base (défaut OFF), qui pilote le site en ligne. */
 export async function getAssistantActifEnBase(): Promise<boolean> {
   return (await getAppSetting<boolean>('assistant_actif', false)) === true
+}
+
+/** Informations saisies dans l'admin pour l'assistant (offre d'un éditeur, label en cours…). */
+export async function getAssistantInfos(): Promise<string> {
+  const v = await getAppSetting<unknown>('assistant_infos', '')
+  return typeof v === 'string' ? v : ''
 }
 
 /** L'assistant est-il visible ici ? Éteint : ni page, ni lien, ni réponse de l'API. */
