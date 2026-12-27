@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import Select from '@/components/ui/Select'
 import Textarea from '@/components/ui/Textarea'
-import { sanitizeHtml } from '@/lib/sanitize'
+import { BulleAttente, BulleQuestion, BulleReponse } from '@/components/assistant/Bulles'
 import {
   ECHANGES_MAX, MODELE_ASSISTANT_DEFAUT, MODELES_ASSISTANT, QUESTION_MAX, estModeleAssistant,
   type ConsommationAssistant, type ModeleAssistant,
@@ -102,12 +102,8 @@ export default function AssistantEssai() {
 
       {echanges.map((e, i) => (
         <div key={i} className="space-y-3">
-          <Question texte={e.question} />
-          <Card>
-            <div
-              className="text-sm text-gray-700 leading-relaxed space-y-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_a]:text-accent-blue [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(e.reponse) }}
-            />
+          <BulleQuestion texte={e.question} />
+          <BulleReponse html={e.reponse}>
             <details className="mt-4 pt-3 border-t border-gray-100 text-xs text-gray-500">
               <summary className="cursor-pointer">
                 {MODELES_ASSISTANT.find((m) => m.id === e.modele)?.nom} · {nombre(e.dureeMs / 1000)} s · environ{' '}
@@ -131,14 +127,14 @@ export default function AssistantEssai() {
                 </li>
               </ul>
             </details>
-          </Card>
+          </BulleReponse>
         </div>
       ))}
 
       {enCours && (
         <div className="space-y-3" aria-live="polite">
-          <Question texte={enCours} />
-          <Card><p className="text-sm text-gray-500 animate-pulse">Recherche dans les avis…</p></Card>
+          <BulleQuestion texte={enCours} />
+          <BulleAttente />
         </div>
       )}
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
@@ -183,14 +179,6 @@ export default function AssistantEssai() {
           </div>
         </form>
       </Card>
-    </div>
-  )
-}
-
-function Question({ texte }: { texte: string }) {
-  return (
-    <div className="ml-auto w-fit max-w-[85%] bg-navy text-white text-sm rounded-card px-4 py-3 whitespace-pre-wrap break-words">
-      {texte}
     </div>
   )
 }

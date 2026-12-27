@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServiceRoleClient, createServerClient } from '@/lib/supabase/server'
 import { exchangePscCode, getPscUserInfo, extractRpps, extractCodeProfession, retirerPrefixeEtat } from '@/lib/auth/psc'
+import { cheminInterne, COOKIE_RETOUR } from '@/lib/auth/redirection'
 import { generateFusionToken } from '@/lib/auth/fusionToken'
 import { retryTransientAuth } from '@/lib/supabase/retry'
 import { resolveSpecialite } from '@/lib/constants/profil'
@@ -114,6 +115,8 @@ export async function GET(request: Request) {
   const controleEtat = !etatAttendu ? 'absent' : etatAttendu === etatRecu ? 'ok' : 'different'
   cookieStore.delete('psc_state') // usage unique
   cookieStore.delete('psc_nonce')
+  const retour = cheminInterne(cookieStore.get(COOKIE_RETOUR)?.value, '/mon-compte/profil')
+  cookieStore.delete(COOKIE_RETOUR)
   await logHandoff(createServiceRoleClient(), crypto.randomUUID(), null, 'state_check', controleEtat)
   if (controleEtat !== 'ok' && process.env.PSC_ETAT_STRICT === 'true') {
     console.warn('[PSC] state refusé :', controleEtat)
@@ -497,7 +500,7 @@ export async function GET(request: Request) {
       ? (evaluationLiee ? '/completer-profil?evaluation=publiee' : '/completer-profil')
       : evaluationLiee
         ? '/mon-compte/mes-evaluations?evaluation=publiee'
-        : '/mon-compte/profil'
+        : retour
 
     // Établir la session côté serveur puis rediriger directement vers la destination.
     // Plus de roundtrip client (/auth/psc-session) : la session ne dépend plus de

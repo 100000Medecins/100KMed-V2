@@ -1,5 +1,5 @@
 /**
- * Assistant « posez votre question sur les logiciels » (version d'essai, admin seulement).
+ * Assistant « posez votre question sur les logiciels » : page /assistant (médecins) et essai dans l'admin.
  *
  * Le modèle a sous les yeux les consignes et le catalogue ; pour tout chiffre détaillé, il lance
  * une des recherches de `lib/assistant/donnees.ts`. Les notes viennent donc de la base, pas de lui.
@@ -148,7 +148,8 @@ export type ReponseAssistant =
       coutDollars: number
       dureeMs: number
     }
-  | { ok: false; error: string }
+  /** `question` : le médecin peut reformuler. `error` détaille pour l'admin ; hors « question », ne pas le montrer au public. */
+  | { ok: false; cause: 'question' | 'plafond' | 'technique'; error: string }
 
 /** Retire les liens inventés : ni une page du site, ni une page trouvée par la recherche web (le texte du lien reste). */
 export function garderLiensConnus(html: string, autorises: Set<string>): { html: string; retires: string[] } {
@@ -176,7 +177,7 @@ export async function repondreAssistant({
   // Clé propre à l'assistant (espace de travail à part dans la console Anthropic : plafond mensuel et
   // dépense séparés du blog et de la newsletter). À défaut, la clé commune, sans plafond propre.
   const apiKey = process.env.ANTHROPIC_API_KEY_ASSISTANT || process.env.ANTHROPIC_API_KEY
-  if (!apiKey) return { ok: false, error: 'Clé API Anthropic non configurée' }
+  if (!apiKey) return { ok: false, cause: 'technique', error: 'Clé API Anthropic non configurée' }
   const debut = Date.now()
   const catalogue = await chargerCatalogue()
   const anthropic = new Anthropic({ apiKey })
@@ -248,12 +249,12 @@ export async function repondreAssistant({
         continue
       }
 
-      if (message.stop_reason === 'refusal') return { ok: false, error: 'Claude a refusé de traiter cette question.' }
-      if (message.stop_reason === 'max_tokens') return { ok: false, error: 'La réponse a été coupée avant la fin : reformulez la question plus simplement.' }
+      if (message.stop_reason === 'refusal') return { ok: false, cause: 'question', error: 'Claude a refusé de traiter cette question.' }
+      if (message.stop_reason === 'max_tokens') return { ok: false, cause: 'question', error: 'La réponse a été coupée avant la fin : reformulez la question plus simplement.' }
       const texte = extraireTexte(message.content).trim()
       if (!texte) {
         console.error('[ai:assistant] réponse vide', { stop_reason: message.stop_reason, modele })
-        return { ok: false, error: 'Claude n’a pas donné de réponse : réessayez.' }
+        return { ok: false, cause: 'technique', error: 'Claude n’a pas donné de réponse : réessayez.' }
       }
       const { html, retires } = garderLiensConnus(texte, liens)
       return {
@@ -266,11 +267,13 @@ export async function repondreAssistant({
         dureeMs: Date.now() - debut,
       }
     }
-    return { ok: false, error: `Pas de réponse après ${APPELS_MAX} étapes : reformulez la question.` }
+    return { ok: false, cause: 'question', error: `Pas de réponse après ${APPELS_MAX} étapes : reformulez la question.` }
   } catch (e) {
     console.error('[ai:assistant]', e)
-    if (e instanceof Anthropic.RateLimitError) return { ok: false, error: 'Claude est très sollicité : réessayez dans une minute.' }
-    if (e instanceof Anthropic.APIError) return { ok: false, error: `Erreur API Anthropic (${e.status ?? 'réseau'}) : ${e.message}` }
-    return { ok: false, error: `Lecture des données impossible : ${e instanceof Error ? e.message : String(e)}` }
+    if (e instanceof Anthropic.RateLimitError) return { ok: false, cause: 'technique', error: 'Claude est très sollicité : réessayez dans une minute.' }
+    // Plafond mensuel de l'espace de travail Anthropic atteint : erreur 400 « … API usage limits … ».
+    if (e instanceof Anthropic.BadRequestError && /usage limit/i.test(e.message)) return { ok: false, cause: 'plafond', error: `Plafond de dépense atteint : ${e.message}` }
+    if (e instanceof Anthropic.APIError) return { ok: false, cause: 'technique', error: `Erreur API Anthropic (${e.status ?? 'réseau'}) : ${e.message}` }
+    return { ok: false, cause: 'technique', error: `Lecture des données impossible : ${e instanceof Error ? e.message : String(e)}` }
   }
 }

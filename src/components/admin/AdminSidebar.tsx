@@ -47,7 +47,7 @@ const navItems: NavItem[] = [
   { href: '/admin/videos', label: 'Vidéos & Tutos', icon: Video, badgeKey: 'videos' },
   { href: '/admin/propositions', label: 'Propositions', icon: Sparkles, badgeKey: 'propositions' },
   { href: '/admin/intitules', label: 'Annuaire', icon: BookUser, badgeKey: 'intitules' },
-  { href: '/admin/assistant', label: 'Assistant (essai)', icon: Bot },
+  { href: '/admin/assistant', label: 'Assistant', icon: Bot },
   { href: '/admin/citations', label: 'Citations', icon: Quote, badgeKey: 'citations' },
   { href: '/admin/emails', label: 'Emails', icon: Mail, badgeKey: 'emails' },
   { href: '/admin/planning', label: 'Planning', icon: CalendarDays },
