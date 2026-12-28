@@ -5,6 +5,14 @@
 
 const BASE = 'https://site.invalid'
 
+/** Page à rouvrir après Pro Santé Connect, dont le retour ne transmet pas `?redirect=`. */
+export const COOKIE_RETOUR = 'retour_connexion'
+
+/** Côté navigateur : garde 15 minutes la page à rouvrir une fois connecté. */
+export function memoriserRetour(chemin: string): void {
+  document.cookie = `${COOKIE_RETOUR}=${encodeURIComponent(chemin)}; path=/; max-age=900; SameSite=Lax`
+}
+
 /** Chemin interne normalisé (`/chemin?requete#ancre`), ou `repli` si la valeur sort du site. */
 export function cheminInterne(valeur: string | null | undefined, repli: string): string {
   if (!valeur || !valeur.startsWith('/')) return repli

@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { getAssistantActif } from '@/lib/db/settings'
 import { NextResponse } from 'next/server'
 
 export type NavCategorie = {
@@ -17,6 +18,7 @@ export type NavResponse = {
     etudes_visible: boolean
     questionnaires_visible: boolean
     section_communaute_visible: boolean
+    assistant_visible: boolean
   }
 }
 
@@ -24,7 +26,7 @@ export async function GET() {
   try {
     const supabase = await createServerClient()
 
-    const [{ data: categoriesData }, { data: configData }] = await Promise.all([
+    const [{ data: categoriesData }, { data: configData }, assistantVisible] = await Promise.all([
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (supabase as any)
         .from('categories')
@@ -36,6 +38,7 @@ export async function GET() {
         .from('site_config')
         .select('cle, valeur')
         .in('cle', ['nav_irritants_visible', 'nav_blog_visible', 'nav_etudes_visible', 'nav_questionnaires_visible', 'section_communaute_visible']),
+      getAssistantActif(),
     ])
 
     const categories: NavCategorie[] = (categoriesData ?? []).map((c: Record<string, unknown>) => {
@@ -58,10 +61,11 @@ export async function GET() {
       etudes_visible: configMap['nav_etudes_visible'] !== 'false',
       questionnaires_visible: configMap['nav_questionnaires_visible'] !== 'false',
       section_communaute_visible: configMap['section_communaute_visible'] !== 'false',
+      assistant_visible: assistantVisible,
     }
 
     return NextResponse.json({ categories, navConfig } satisfies NavResponse)
   } catch {
-    return NextResponse.json({ categories: [], navConfig: { irritants_visible: true, blog_visible: true, etudes_visible: true, questionnaires_visible: true, section_communaute_visible: true } })
+    return NextResponse.json({ categories: [], navConfig: { irritants_visible: true, blog_visible: true, etudes_visible: true, questionnaires_visible: true, section_communaute_visible: true, assistant_visible: false } })
   }
 }

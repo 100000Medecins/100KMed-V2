@@ -1,6 +1,6 @@
 import { createServiceRoleClient } from '@/lib/supabase/server'
 
-export type AppSettingKey = 'display_prix_front' | 'display_contacts_commerciaux' | 'annuaire_actif'
+export type AppSettingKey = 'display_prix_front' | 'display_contacts_commerciaux' | 'annuaire_actif' | 'assistant_actif' | 'assistant_infos'
 
 /**
  * Lit une cle de reglage globale.
@@ -73,4 +73,28 @@ export async function getAnnuaireActifEnBase(): Promise<boolean> {
  */
 export async function getAnnuaireActif(): Promise<boolean> {
   return annuaireForceIci() || (await getAnnuaireActifEnBase())
+}
+
+/**
+ * Assistant toujours affiché hors du site en ligne : préversions Vercel (dont dev) et `npm run dev`.
+ * Tout autre cas suit l'interrupteur, y compris un environnement que l'on ne reconnaît pas.
+ */
+export function assistantToujoursAffiche(): boolean {
+  return process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'development'
+}
+
+/** Interrupteur `assistant_actif` en base (défaut OFF), qui pilote le site en ligne. */
+export async function getAssistantActifEnBase(): Promise<boolean> {
+  return (await getAppSetting<boolean>('assistant_actif', false)) === true
+}
+
+/** Informations saisies dans l'admin pour l'assistant (offre d'un éditeur, label en cours…). */
+export async function getAssistantInfos(): Promise<string> {
+  const v = await getAppSetting<unknown>('assistant_infos', '')
+  return typeof v === 'string' ? v : ''
+}
+
+/** L'assistant est-il visible ici ? Éteint : ni page, ni lien, ni réponse de l'API. */
+export async function getAssistantActif(): Promise<boolean> {
+  return assistantToujoursAffiche() || (await getAssistantActifEnBase())
 }

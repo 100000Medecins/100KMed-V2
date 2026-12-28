@@ -350,6 +350,79 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_echanges: {
+        Row: {
+          conversation: string
+          created_at: string
+          id: string
+          question: string
+          recherches: Json
+          reponse: string
+          user_id: string
+        }
+        Insert: {
+          conversation: string
+          created_at?: string
+          id?: string
+          question: string
+          recherches?: Json
+          reponse: string
+          user_id: string
+        }
+        Update: {
+          conversation?: string
+          created_at?: string
+          id?: string
+          question?: string
+          recherches?: Json
+          reponse?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_echanges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assistant_questions: {
+        Row: {
+          cout_dollars: number | null
+          created_at: string
+          id: string
+          recherches_web: number
+          statut: string
+          user_id: string
+        }
+        Insert: {
+          cout_dollars?: number | null
+          created_at?: string
+          id?: string
+          recherches_web?: number
+          statut?: string
+          user_id: string
+        }
+        Update: {
+          cout_dollars?: number | null
+          created_at?: string
+          id?: string
+          recherches_web?: number
+          statut?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_questions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       articles: {
         Row: {
           contenu: string | null

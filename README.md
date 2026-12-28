@@ -35,6 +35,7 @@ SENDGRID_API_KEY=
 
 # IA
 ANTHROPIC_API_KEY=           # Generation articles + posts sociaux (Claude Sonnet / Haiku)
+ANTHROPIC_API_KEY_ASSISTANT= # Facultatif : assistant sur les logiciels (plafond de depense a part)
 UNSPLASH_ACCESS_KEY=         # Suggestion images de couverture
 
 # Reseaux sociaux

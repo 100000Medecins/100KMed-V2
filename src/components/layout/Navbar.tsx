@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import LogoAnime from "@/components/ui/LogoAnime";
-import { Menu, X, ChevronDown, UserCircle, Search, LogOut } from "lucide-react";
+import { Menu, X, ChevronDown, UserCircle, Search, LogOut, MessageCircleQuestion } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useAuth } from "@/components/providers/AuthProvider";
 import type { NavCategorie, NavResponse } from "@/app/api/nav-categories/route";
@@ -81,7 +81,7 @@ export default function Navbar({ minimal = false, annonces = [] }: NavbarProps) 
   const [isMobileCommunauteOpen, setIsMobileCommunauteOpen] = useState(false);
   const [openGroupes, setOpenGroupes] = useState<Record<string, boolean>>({});
   const [categories, setCategories] = useState<NavCategorie[]>([]);
-  const [navConfig, setNavConfig] = useState<NavResponse['navConfig']>({ irritants_visible: false, blog_visible: false, etudes_visible: false, questionnaires_visible: false, section_communaute_visible: false });
+  const [navConfig, setNavConfig] = useState<NavResponse['navConfig']>({ irritants_visible: false, blog_visible: false, etudes_visible: false, questionnaires_visible: false, section_communaute_visible: false, assistant_visible: false });
   const [navLoaded, setNavLoaded] = useState(false);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
   const [isCommunauteMenuOpen, setIsCommunauteMenuOpen] = useState(false);
@@ -154,7 +154,7 @@ export default function Navbar({ minimal = false, annonces = [] }: NavbarProps) 
       .then((data: NavResponse) => {
         const cats = data.categories ?? []
         setCategories(cats)
-        setNavConfig(data.navConfig ?? { irritants_visible: false, blog_visible: false })
+        if (data.navConfig) setNavConfig(data.navConfig)
         setNavLoaded(true)
         const groupesBuilt = buildGroupes(cats)
         if (groupesBuilt.length > 0) {
@@ -289,6 +289,15 @@ export default function Navbar({ minimal = false, annonces = [] }: NavbarProps) 
                     </div>
                   ))}
                 </div>
+                {navConfig.assistant_visible && (
+                  <a
+                    href="/assistant"
+                    className="mt-4 flex items-center gap-2.5 rounded-lg bg-white/10 hover:bg-white/15 px-3 py-2.5 text-sm text-white transition-colors"
+                  >
+                    <MessageCircleQuestion className="w-4 h-4 shrink-0" />
+                    <span><span className="font-semibold">Vous hésitez ?</span> Posez votre question à l&apos;assistant</span>
+                  </a>
+                )}
                 <div className={`mt-4 pt-4 border-t border-white/10 grid gap-6 ${groupes.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <a
                     href="/comparatifs"
@@ -504,6 +513,16 @@ export default function Navbar({ minimal = false, annonces = [] }: NavbarProps) 
                       </div>
                     )
                   })}
+                  {navConfig.assistant_visible && (
+                    <a
+                      href="/assistant"
+                      className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 my-1.5 text-sm font-medium text-white"
+                      onClick={() => setIsMobileOpen(false)}
+                    >
+                      <MessageCircleQuestion className="w-4 h-4 shrink-0" />
+                      Poser une question à l&apos;assistant
+                    </a>
+                  )}
                   <a
                     href="/comparatifs"
                     className="block text-xs font-semibold text-accent-blue pt-1"

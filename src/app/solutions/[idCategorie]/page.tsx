@@ -16,7 +16,9 @@ import {
   getNotesParCritere,
 } from '@/lib/db/solutions'
 import { getTags, getCriteresMajeurs } from '@/lib/db/misc'
-import { getDisplayPrixFront } from '@/lib/db/settings'
+import { getAssistantActif, getDisplayPrixFront } from '@/lib/db/settings'
+import { MessageCircleQuestion } from 'lucide-react'
+import Button from '@/components/ui/Button'
 import { getCitationsActives } from '@/lib/db/citations'
 import CitationCarousel from '@/components/CitationCarousel'
 import SolutionsCategoryBrowser from '@/components/solutions/SolutionsCategoryBrowser'
@@ -94,7 +96,7 @@ export default async function SolutionsPage(props: PageProps) {
   const solutions = await getSolutions({ categorieId: categorie.id })
   const solutionIds = solutions.map((s) => s.id)
 
-  const [tags, criteresMajeurs, notesRedac, notesUtilisateurs, nbNotesMap, displayPrixFront, citations, solutionTags] = await Promise.all([
+  const [tags, criteresMajeurs, notesRedac, notesUtilisateurs, nbNotesMap, displayPrixFront, citations, solutionTags, assistantActif] = await Promise.all([
     getTags(categorie.id),
     getCriteresMajeurs(categorie.id),
     getNotesGlobalesRedac(solutionIds),
@@ -103,6 +105,7 @@ export default async function SolutionsPage(props: PageProps) {
     getDisplayPrixFront(),
     getCitationsActives(),
     getSolutionsTagsMap(solutionIds),
+    getAssistantActif(),
   ])
 
   const critereNotes = await getNotesParCritere(solutionIds, criteresMajeurs.map((c) => c.id))
@@ -168,6 +171,14 @@ export default async function SolutionsPage(props: PageProps) {
             {callout && (
               <div className="mt-4 md:mt-6">
                 <CategoryCallout callout={callout} />
+              </div>
+            )}
+
+            {assistantActif && (
+              <div className="mt-4 md:mt-6">
+                <Button variant="white" size="md" href="/assistant" leftIcon={<MessageCircleQuestion className="w-4 h-4" />}>
+                  Vous hésitez ? Posez votre question
+                </Button>
               </div>
             )}
           </div>
