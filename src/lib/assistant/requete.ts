@@ -3,6 +3,10 @@ import { ECHANGES_MAX, QUESTION_MAX, type EchangeAssistant } from './modeles'
 /** Une réponse de l'assistant fait 120 mots : au-delà de cette taille, l'échange reçu n'en est pas une. */
 const REPONSE_MAX = 6000
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+export const estUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
+
 function estEchange(e: unknown): e is EchangeAssistant {
   if (!e || typeof e !== 'object') return false
   const { question, reponse } = e as Partial<EchangeAssistant>

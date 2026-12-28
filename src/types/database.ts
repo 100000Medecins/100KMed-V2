@@ -352,33 +352,41 @@ export type Database = {
       }
       assistant_echanges: {
         Row: {
-          conversation: string | null
+          conversation: string
+          created_at: string
           id: string
-          jour: string
           question: string
-          rang: number
           recherches: Json
           reponse: string
+          user_id: string
         }
         Insert: {
-          conversation?: string | null
+          conversation: string
+          created_at?: string
           id?: string
-          jour?: string
           question: string
-          rang?: number
           recherches?: Json
           reponse: string
+          user_id: string
         }
         Update: {
-          conversation?: string | null
+          conversation?: string
+          created_at?: string
           id?: string
-          jour?: string
           question?: string
-          rang?: number
           recherches?: Json
           reponse?: string
+          user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "assistant_echanges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       assistant_questions: {
         Row: {

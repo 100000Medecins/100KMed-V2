@@ -5,6 +5,18 @@
 
 ---
 
+## [2026-12-28] — Assistant : historique du médecin, exports PDF et texte, étiquettes du label MSP (sur `dev`)
+
+Demandes de David : que le médecin retrouve ses anciennes questions et réponses, et puisse les exporter en texte ou en PDF au format de 100 000 Médecins.
+
+- **Échanges rattachés au compte** : l'enregistrement sans lien avec le médecin (27/12) ne permettait pas de les lui remontrer. [echanges.ts](src/lib/assistant/echanges.ts) : `user_id` et `created_at` remplacent `jour` et `rang` ; gardés 12 mois ; effacés avec le compte (cascade), transférés en cas de fusion de comptes ([merge.ts](src/lib/actions/merge.ts)). L'admin voit les 100 derniers par conversation, sans lire `user_id`. **ALTER TABLE donné à David, à lancer** ; d'ici là l'assistant répond, mais rien n'est enregistré.
+- **« Mes conversations »** sous le formulaire de [/assistant](src/app/assistant/page.tsx) ([Historique](src/components/assistant/Historique.tsx)) : rouvrir et poursuivre, exporter, supprimer (confirmation). Route [/api/assistant/historique](src/app/api/assistant/historique/route.ts), limitée au compte connecté et indépendante de l'interrupteur. Supprimer ne rend pas la question du jour. Mention de la page mise à jour.
+- **Exports** ([export.ts](src/lib/assistant/export.ts)), fabriqués dans le navigateur : texte seul, ou PDF repris du gabarit « courrier » (logo, barre dégradée, Poppins, pied de page numéroté, mention IA). `pdfmake` chargé seulement au clic ; Poppins (licence OFL) dans `public/fonts`.
+- **Étiquettes corrigées en base** (accord de David, sauvegarde faite) : « Label ASIP-V2 » ajouté à Doctolib Médecin et Maiia Médecin, étiquettes du label retirées de Premiocare et XMED. Nom « ASIP-V2 » gardé (change à l'été 2027).
+- Vérif : `tsc`, lint, `npm run build` (`/assistant` reste `○`). Build local avec relais (écritures en mémoire), Chrome : 401 / 400, historique limité au compte, suppression impossible sur celui d'un autre, réouverture, nouvelle question ajoutée, suppression, PDF de 2 pages et texte téléchargés et relus, mobile, liste de l'admin sans identifiant. **Non essayés** : la vraie table (ALTER à lancer), la fusion de comptes.
+
+---
+
 ## [2026-12-27] — Assistant sur les logiciels en langage naturel, version d'essai dans l'admin (sur `dev`)
 
 Demande de David : reprendre sans Bayes Impact l'idée de poser des questions sur les logiciels en langage naturel. Ni consignes ni code récupérables chez eux : tout est écrit ici.
@@ -23,8 +35,8 @@ Demande de David : reprendre sans Bayes Impact l'idée de poser des questions su
 - **Article DONUM corrigé en base** (accord de David) : « peut dépasser 4 000 € » → « peut atteindre 2 940 € par an » (corps et extrait), d'après ameli.fr du 15/09/2026. Puis deux passages alignés sur la même page : critères supplémentaires (messagerie de Mon espace santé et application carte Vitale, plus Pro Santé Connect) et seuils 2026 (moyenne DMP / ordonnances numériques à 30 %, un message par an à un patient). Anciennes versions dans l'historique de l'article.
 - **Premier retour de David (question d'un médecin de MSP)** : l'assistant proposait Odaiji, sans label MSP, en se fiant à l'étiquette « En groupe ». Consignes : la situation du médecin passe avant les notes ; MSP = étiquettes « Label ASIP-V2 » ou « avancé » (label e-santé maisons et centres de santé) ; contradiction étiquette / rédaction signalée. `classer_logiciels` donne aussi étiquettes et points faibles, et accepte « une étiquette au choix ». « (37 avis) » partout, complété par le code si oublié. Rejoué : 4 réponses sur 4 ne proposent que des logiciels labellisés, Odaiji cité à part.
 - **Informations à connaître** (admin, `app_settings.assistant_infos`, 4 000 caractères) : ce que le site ne dit pas (offre d'un éditeur, label en cours) ; relu à chaque question, présenté comme à confirmer s'il s'agit d'une offre.
-- **Échanges gardés** (demande de David) : [echanges.ts](src/lib/assistant/echanges.ts), table `assistant_echanges` à part des limites — question, réponse, recherches, jour, numéro de conversation tiré au hasard, aucun lien avec le médecin ; effacés après 12 mois à chaque nouvel ajout ; liste des 100 derniers dans l'admin ; mention sur la page. **SQL donné à David, à lancer.** L'essai de l'admin n'enregistre toujours rien.
-- **Étiquettes du label MSP en retard sur la liste de l'ANS** (constat, base non modifiée) : Doctolib Médecin et Maiia Médecin labellisés sans étiquette ; Premiocare et XMED étiquetés alors que leur fiche dit le contraire ; HelloDoc, AxiSanté, Crossway, Medimust, Medistory et DrSanté en « avancé » alors que l'ANS les donne en « standard » (lu par la recherche web, la page de l'ANS ne s'ouvre pas aux outils).
+- **Échanges gardés** (demande de David) : [echanges.ts](src/lib/assistant/echanges.ts), table `assistant_echanges` à part des limites — question, réponse, recherches, jour, numéro de conversation tiré au hasard, aucun lien avec le médecin ; effacés après 12 mois à chaque nouvel ajout ; liste des 100 derniers dans l'admin ; mention sur la page. SQL lancé par David (schéma repris le 28/12, voir plus haut). L'essai de l'admin n'enregistre toujours rien.
+- **Étiquettes du label MSP en retard sur la liste de l'ANS** (constat ; Doctolib, Maiia, Premiocare et XMED corrigés le 28/12) : Doctolib Médecin et Maiia Médecin labellisés sans étiquette ; Premiocare et XMED étiquetés alors que leur fiche dit le contraire ; HelloDoc, AxiSanté, Crossway, Medimust, Medistory et DrSanté en « avancé » alors que l'ANS les donne en « standard » (lu par la recherche web, la page de l'ANS ne s'ouvre pas aux outils).
 - Avant d'ouvrir : charte et CGU à relire (questions transmises à Anthropic ; en attente, décision de David), fusion vers `main`, clé dans Vercel Production.
 
 ---

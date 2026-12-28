@@ -8,8 +8,9 @@ import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import Textarea from '@/components/ui/Textarea'
 import { memoriserRetour } from '@/lib/auth/redirection'
-import { ECHANGES_MAX, QUESTION_MAX, type EchangeAssistant } from '@/lib/assistant/modeles'
+import { ECHANGES_MAX, QUESTION_MAX, type ConversationGardee, type EchangeAssistant } from '@/lib/assistant/modeles'
 import { BulleAttente, BulleQuestion, BulleReponse } from './Bulles'
+import Historique from './Historique'
 
 const EXEMPLES = [
   'Quel logiciel médical a le meilleur service après-vente ?',
@@ -42,7 +43,7 @@ function lireQuestionGardee(): string {
   }
 }
 
-/** `id` tiré au hasard : relie une question à ses suites, pas au médecin. */
+/** Conversation affichée. `id` tiré au hasard : relie une question à ses suites dans l'historique. */
 type Conversation = { id: string; echanges: EchangeAssistant[] }
 
 function lireConversation(userId: string): Conversation {
@@ -63,24 +64,36 @@ function garderConversation(userId: string, conversation: Conversation) {
   }
 }
 
+/** Vide en cas d'échec : l'historique ne doit pas gêner la question en cours. */
+async function lireHistorique(): Promise<ConversationGardee[]> {
+  const res = await fetch('/api/assistant/historique').catch(() => null)
+  const recu = res?.ok ? ((await res.json().catch(() => null)) as { conversations?: ConversationGardee[] } | null) : null
+  return recu?.conversations ?? []
+}
+
 export default function AssistantMedecin() {
   const { user, loading } = useAuth()
   const userId = user?.id ?? null
   const [etat, setEtat] = useState<Etat | null>(null)
   const [{ id: conversation, echanges }, setConversation] = useState<Conversation>({ id: '', echanges: [] })
+  const [historique, setHistorique] = useState<ConversationGardee[]>([])
   const [question, setQuestion] = useState('')
   const [enCours, setEnCours] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const champ = useRef<HTMLTextAreaElement>(null)
+  const haut = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (loading) return
     let annule = false
     async function charger() {
-      const res = userId ? await fetch('/api/assistant').catch(() => null) : null
+      const [res, passees] = userId
+        ? await Promise.all([fetch('/api/assistant').catch(() => null), lireHistorique()])
+        : [null, []]
       const recu = res?.ok ? ((await res.json().catch(() => null)) as Etat | null) : null
       if (annule) return
       setEtat(recu ?? { connecte: !!userId })
+      setHistorique(passees)
       setConversation(userId ? lireConversation(userId) : { id: '', echanges: [] })
       if (userId) {
         const gardee = lireQuestionGardee()
@@ -122,6 +135,7 @@ export default function AssistantMedecin() {
       setConversation(suite)
       garderConversation(userId, suite)
       setEtat((e) => e && { ...e, restantes: data.restantes })
+      lireHistorique().then(setHistorique)
     } catch (e) {
       setErreur(e instanceof TypeError ? 'Connexion interrompue. Réessayez.' : e instanceof Error ? e.message : 'Erreur inconnue')
       setQuestion(q)
@@ -130,12 +144,20 @@ export default function AssistantMedecin() {
     }
   }
 
+  /** Affiche une conversation à la place de la conversation en cours (une nouvelle, par défaut). */
+  function ouvrir(suite: Conversation = { id: crypto.randomUUID(), echanges: [] }) {
+    if (!userId) return
+    setConversation(suite)
+    garderConversation(userId, suite)
+    setErreur(null)
+  }
+
   const sansRpps = etat?.connecte && etat.medecin === false
   const restantes = etat?.restantes ? Math.min(etat.restantes.jour, etat.restantes.mois) : null
   const epuise = restantes === 0
 
   return (
-    <div className="space-y-6">
+    <div ref={haut} className="space-y-6 scroll-mt-24">
       {echanges.length === 0 && !enCours && (
         <Card>
           <h2 className="text-sm font-semibold text-navy mb-3">Exemples de questions</h2>
@@ -204,12 +226,7 @@ export default function AssistantMedecin() {
             <div className="ml-auto flex flex-wrap gap-2">
               {echanges.length > 0 && userId && (
                 <Button type="button" variant="ghost" size="md" disabled={!!enCours} leftIcon={<RotateCcw className="w-4 h-4" />}
-                  onClick={() => {
-                    const vide = { id: crypto.randomUUID(), echanges: [] }
-                    setConversation(vide)
-                    garderConversation(userId, vide)
-                    setErreur(null)
-                  }}>
+                  onClick={() => ouvrir()}>
                   Nouvelle conversation
                 </Button>
               )}
@@ -225,11 +242,25 @@ export default function AssistantMedecin() {
         </form>
       </Card>
 
+      <Historique
+        conversations={historique}
+        ouverte={conversation}
+        bloque={!!enCours}
+        onRouvrir={(c) => {
+          ouvrir({ id: c.id, echanges: c.echanges.map(({ question, reponse }) => ({ question, reponse })) })
+          haut.current?.scrollIntoView({ behavior: 'smooth' })
+        }}
+        onSupprimee={(id) => {
+          setHistorique((h) => h.filter((c) => c.id !== id))
+          if (id === conversation) ouvrir()
+        }}
+      />
+
       <p className="text-xs text-gray-500 leading-relaxed">
         Les réponses sont rédigées par une intelligence artificielle (Claude, de la société Anthropic) à partir des avis publiés
         sur le site : elle peut se tromper, vérifiez avant de décider. Votre question lui est transmise sans votre nom ;
-        n’y mettez aucun nom ni donnée de patient. Nous gardons les questions et les réponses 12 mois, sans votre nom, pour
-        améliorer l’outil.
+        n’y mettez aucun nom ni donnée de patient. Vos questions et les réponses restent 12 mois dans votre historique, où
+        vous pouvez les supprimer. Nous les relisons, sans voir votre nom, pour améliorer l’outil.
       </p>
     </div>
   )

@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { repondreAssistant } from '@/lib/ai/assistant'
+import { lireAcces } from '@/lib/assistant/acces'
 import { garderEchange } from '@/lib/assistant/echanges'
 import { cloturerQuestion, questionsRestantes, reserverQuestion, QUESTIONS_PAR_JOUR, QUESTIONS_PAR_MOIS } from '@/lib/assistant/limites'
 import { MODELE_ASSISTANT_DEFAUT } from '@/lib/assistant/modeles'
-import { lireDemande } from '@/lib/assistant/requete'
+import { estUuid, lireDemande } from '@/lib/assistant/requete'
 import { getAssistantActif } from '@/lib/db/settings'
-import { createServerClient, createServiceRoleClient } from '@/lib/supabase/server'
 import type { Json } from '@/types/database'
 
 /**
@@ -16,20 +16,7 @@ export const maxDuration = 300
 
 const INDISPONIBLE = "L'assistant est momentanément indisponible. Réessayez dans quelques minutes."
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-
 const refus = (status: number, code: string, error: string) => NextResponse.json({ code, error }, { status })
-
-type Acces = { userId: string; medecin: boolean } | null
-
-async function lireAcces(): Promise<Acces> {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null
-  const { data, error } = await createServiceRoleClient().from('users').select('rpps, is_actif').eq('id', user.id).maybeSingle()
-  if (error) throw new Error(`users : ${error.message}`)
-  return { userId: user.id, medecin: !!data?.rpps && data.is_actif !== false }
-}
 
 /** État affiché par la page : connecté ou non, médecin identifié, questions restantes. */
 export async function GET() {
@@ -56,12 +43,14 @@ export async function POST(req: Request) {
   const demande = lireDemande(corps)
   if ('error' in demande) return refus(400, 'invalide', demande.error)
 
+  let userId: string
   let reservation: Awaited<ReturnType<typeof reserverQuestion>>
   try {
     const acces = await lireAcces()
     if (!acces) return refus(401, 'connexion', 'Connectez-vous pour poser votre question.')
     if (!acces.medecin) return refus(403, 'rpps', "L'assistant est réservé aux médecins identifiés par Pro Santé Connect.")
-    reservation = await reserverQuestion(acces.userId)
+    userId = acces.userId
+    reservation = await reserverQuestion(userId)
   } catch (e) {
     console.error('[api:assistant]', e)
     return refus(503, 'indisponible', INDISPONIBLE)
@@ -91,8 +80,8 @@ export async function POST(req: Request) {
       recherches_web: r.consommation.recherchesWeb,
     }),
     garderEchange({
-      conversation: typeof corps?.conversation === 'string' && UUID.test(corps.conversation) ? corps.conversation : null,
-      rang: demande.echanges.length + 1,
+      user_id: userId,
+      conversation: estUuid(corps?.conversation) ? corps.conversation : crypto.randomUUID(),
       question: demande.question,
       reponse: r.reponse,
       recherches: r.recherches as Json,

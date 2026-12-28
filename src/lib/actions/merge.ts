@@ -140,6 +140,7 @@ export async function mergeAccounts(
 
   // Migrer les questionnaires de thèse créés par le compte supprimé
   await s.from('questionnaires_these').update({ created_by: keepId }).eq('created_by', deleteId)
+  await s.from('assistant_echanges').update({ user_id: keepId }).eq('user_id', deleteId)
 
   // Annuaire : preuve PSC + fiche (portable, compétences) et propositions en attente du
   // compte supprimé passent au compte conservé — avant la suppression, qui les emporterait.

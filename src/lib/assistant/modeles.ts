@@ -38,3 +38,6 @@ export const INFOS_MAX = 4000
 export const ECHANGES_MAX = 6
 
 export type EchangeAssistant = { question: string; reponse: string }
+
+/** Conversation enregistrée, échanges dans l'ordre. `date` : celle de la première question. */
+export type ConversationGardee = { id: string; date: string; echanges: (EchangeAssistant & { recherches?: unknown })[] }

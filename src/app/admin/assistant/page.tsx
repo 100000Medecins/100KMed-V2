@@ -5,14 +5,14 @@ import AssistantEssai from '@/components/admin/AssistantEssai'
 import AssistantInfos from '@/components/admin/AssistantInfos'
 import AssistantInterrupteur from '@/components/admin/AssistantInterrupteur'
 import Card from '@/components/ui/Card'
-import { derniersEchanges } from '@/lib/assistant/echanges'
+import { dernieresConversations } from '@/lib/assistant/echanges'
 import { assistantToujoursAffiche, getAssistantActifEnBase, getAssistantInfos } from '@/lib/db/settings'
 
 export default async function AdminAssistantPage() {
-  const [actif, infos, echanges] = await Promise.all([
+  const [actif, infos, conversations] = await Promise.all([
     getAssistantActifEnBase(),
     getAssistantInfos(),
-    derniersEchanges(100).catch((e: unknown) => { console.error('[admin/assistant]', e); return null }),
+    dernieresConversations(100).catch((e: unknown) => { console.error('[admin/assistant]', e); return null }),
   ])
   return (
     <div>
@@ -37,9 +37,9 @@ export default async function AdminAssistantPage() {
       <div className="max-w-3xl mt-10">
         <h2 className="text-lg font-bold text-navy">Questions des médecins</h2>
         <p className="text-sm text-gray-500 mt-1 mb-4">Les 100 dernières, sans le nom du médecin, gardées 12 mois.</p>
-        {echanges
-          ? <AssistantEchanges echanges={echanges} />
-          : <Card><p className="text-sm text-red-600">Lecture impossible : la table assistant_echanges existe-t-elle ?</p></Card>}
+        {conversations
+          ? <AssistantEchanges conversations={conversations} />
+          : <Card><p className="text-sm text-red-600">Lecture impossible : la table assistant_echanges est-elle à jour ?</p></Card>}
       </div>
     </div>
   )
