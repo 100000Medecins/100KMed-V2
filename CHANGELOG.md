@@ -5,10 +5,11 @@
 
 ---
 
-## [2026-12-28] — Assistant : historique du médecin, exports PDF et texte, étiquettes du label MSP (sur `dev`)
+## [2026-12-28] — Assistant : historique du médecin, exports PDF et texte, étiquettes du label MSP (en production, éteint)
 
 Demandes de David : que le médecin retrouve ses anciennes questions et réponses, et puisse les exporter en texte ou en PDF au format de 100 000 Médecins.
 
+- **Mise en production, interrupteur éteint** (feu vert de David) : fusion `dev` → `main` (`d607c05`, contenu identique à `dev`), Vercel « Production » `success`. Avant la fusion, build local avec `VERCEL_ENV=production` : assistant masqué. Sur `www` : `/assistant` et son API en 404, aucun lien dans le menu ni sur les 7 catégories, accueil, blog et connexion en 200, `/admin/assistant` demande le mot de passe ; `dev` l'affiche toujours. La fusion met aussi en ligne `f07995c` (journaux PSC sans données du médecin). **Avant d'allumer** : `ANTHROPIC_API_KEY_ASSISTANT` dans Vercel « Production » (sinon l'API refuse de répondre), charte de confidentialité (questions envoyées à Anthropic, historique de 12 mois).
 - **Échanges rattachés au compte** : l'enregistrement sans lien avec le médecin (27/12) ne permettait pas de les lui remontrer. [echanges.ts](src/lib/assistant/echanges.ts) : `user_id` et `created_at` remplacent `jour` et `rang` ; gardés 12 mois ; effacés avec le compte (cascade), transférés en cas de fusion de comptes ([merge.ts](src/lib/actions/merge.ts)). L'admin voit les 100 derniers par conversation, sans lire `user_id`. ALTER TABLE lancé par David et vérifié (colonnes, index, cascade, aucun droit public, RLS active) ; première question réelle enregistrée sur dev.
 - **« Mes conversations »** sous le formulaire de [/assistant](src/app/assistant/page.tsx) ([Historique](src/components/assistant/Historique.tsx)) : rouvrir et poursuivre, exporter, supprimer (confirmation). Route [/api/assistant/historique](src/app/api/assistant/historique/route.ts), limitée au compte connecté et indépendante de l'interrupteur. Supprimer ne rend pas la question du jour. Mention de la page mise à jour.
 - **Exports** ([export.ts](src/lib/assistant/export.ts)), fabriqués dans le navigateur : texte seul, ou PDF repris du gabarit « courrier » (logo seul en haut, barre dégradée, Poppins, pied de page numéroté avec contact et site, mention IA). `pdfmake` chargé seulement au clic ; Poppins (licence OFL) dans `public/fonts`.
@@ -18,7 +19,7 @@ Demandes de David : que le médecin retrouve ses anciennes questions et réponse
 
 ---
 
-## [2026-12-27] — Assistant sur les logiciels en langage naturel, version d'essai dans l'admin (sur `dev`)
+## [2026-12-27] — Assistant sur les logiciels en langage naturel, version d'essai dans l'admin (en production, éteint)
 
 Demande de David : reprendre sans Bayes Impact l'idée de poser des questions sur les logiciels en langage naturel. Ni consignes ni code récupérables chez eux : tout est écrit ici.
 
