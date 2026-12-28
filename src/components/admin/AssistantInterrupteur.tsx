@@ -15,7 +15,8 @@ export default function AssistantInterrupteur({ initial, toujoursAfficheIci }: {
       description={
         <>
           Affiche la page <a href="/assistant" className="text-accent-blue underline">/assistant</a>, le lien du menu « Comparatifs »
-          et celui des pages de catégorie. Réservé aux médecins connectés avec un RPPS, 5 questions par jour et 30 par mois.
+          et celui des pages de catégorie. Réservé aux médecins connectés avec un RPPS
+          qui ont publié, modifié ou confirmé un avis depuis moins d’un an ; 5 questions par jour et 30 par mois.
         </>
       }
       ariaLabel="Ouvrir l'assistant aux médecins"

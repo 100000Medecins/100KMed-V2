@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Plus, Pencil, Trash2, CheckCircle, RefreshCw, MessageSquare, AlertTriangle } from 'lucide-react'
 import { connectWithPsc } from '@/lib/auth/psc'
+import RetourAssistant from '@/components/assistant/RetourAssistant'
 import DemandeEmailApresAvis from '@/components/mon-compte/DemandeEmailApresAvis'
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000
@@ -96,6 +97,7 @@ export default function MesEvaluationsPage() {
 
   return (
     <div>
+      <RetourAssistant />
       {evaluationPubliee && (
         <div className="flex items-center gap-2 text-green-700 bg-green-50 border border-green-200 rounded-xl px-4 py-3 mb-4 text-sm">
           <CheckCircle className="w-4 h-4 shrink-0" />

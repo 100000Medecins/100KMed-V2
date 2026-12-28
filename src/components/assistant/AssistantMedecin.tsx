@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { LogIn, RotateCcw, Send } from 'lucide-react'
+import { CheckCircle, LogIn, Pencil, RotateCcw, Send } from 'lucide-react'
 import { useAuth } from '@/components/providers/AuthProvider'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import Textarea from '@/components/ui/Textarea'
+import { reconfirmerEvaluation } from '@/lib/actions/evaluation'
 import { memoriserRetour } from '@/lib/auth/redirection'
-import { ECHANGES_MAX, QUESTION_MAX, type ConversationGardee, type EchangeAssistant } from '@/lib/assistant/modeles'
+import { ECHANGES_MAX, QUESTION_MAX, type ConversationGardee, type DernierAvis, type EchangeAssistant } from '@/lib/assistant/modeles'
+import { garderQuestion, reprendreQuestion } from '@/lib/assistant/question-gardee'
 import { BulleAttente, BulleQuestion, BulleReponse } from './Bulles'
 import Historique from './Historique'
 
@@ -21,27 +23,10 @@ const EXEMPLES = [
   'Comment toucher toute la prime DONUM ?',
 ]
 
-/**
- * Question écrite avant de se connecter, retrouvée au retour. localStorage et non sessionStorage :
- * Pro Santé Connect passe par une application mobile, qui peut revenir dans un autre onglet.
- */
-const CLE_QUESTION = 'assistant_question'
-const QUESTION_GARDEE_MS = 60 * 60 * 1000
 /** Conversation de l'onglet : ouvrir la fiche d'un logiciel cité ne la fait pas perdre. */
 const CLE_ECHANGES = 'assistant_echanges'
 
-type Etat = { connecte: boolean; medecin?: boolean; restantes?: { jour: number; mois: number } }
-
-function lireQuestionGardee(): string {
-  try {
-    const garde = JSON.parse(localStorage.getItem(CLE_QUESTION) ?? 'null') as { texte?: unknown; quand?: unknown } | null
-    if (garde) localStorage.removeItem(CLE_QUESTION)
-    const recente = typeof garde?.quand === 'number' && Date.now() - garde.quand < QUESTION_GARDEE_MS
-    return recente && typeof garde?.texte === 'string' ? garde.texte.slice(0, QUESTION_MAX) : ''
-  } catch {
-    return ''
-  }
-}
+type Etat = { connecte: boolean; medecin?: boolean; avis?: DernierAvis | null; restantes?: { jour: number; mois: number } }
 
 /** Conversation affichée. `id` tiré au hasard : relie une question à ses suites dans l'historique. */
 type Conversation = { id: string; echanges: EchangeAssistant[] }
@@ -80,6 +65,7 @@ export default function AssistantMedecin() {
   const [question, setQuestion] = useState('')
   const [enCours, setEnCours] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
+  const [confirmation, setConfirmation] = useState(false)
   const champ = useRef<HTMLTextAreaElement>(null)
   const haut = useRef<HTMLDivElement>(null)
 
@@ -96,7 +82,7 @@ export default function AssistantMedecin() {
       setHistorique(passees)
       setConversation(userId ? lireConversation(userId) : { id: '', echanges: [] })
       if (userId) {
-        const gardee = lireQuestionGardee()
+        const gardee = reprendreQuestion()
         if (gardee) setQuestion((q) => q || gardee)
       }
     }
@@ -105,13 +91,27 @@ export default function AssistantMedecin() {
   }, [loading, userId])
 
   function seConnecter(texte: string) {
-    try {
-      localStorage.setItem(CLE_QUESTION, JSON.stringify({ texte, quand: Date.now() }))
-    } catch {
-      // Stockage refusé : la question sera à réécrire.
-    }
+    garderQuestion(texte)
     memoriserRetour('/assistant')
     window.location.href = '/connexion?redirect=/assistant'
+  }
+
+  function allerDonnerAvis(page: string) {
+    garderQuestion(question.trim())
+    window.location.href = page
+  }
+
+  async function confirmerAvis(avis: DernierAvis) {
+    setConfirmation(true)
+    setErreur(null)
+    try {
+      await reconfirmerEvaluation(avis.solutionId)
+      setEtat((e) => e && { ...e, avis: { ...avis, recent: true } })
+    } catch {
+      setErreur('Votre avis n’a pas pu être confirmé. Réessayez.')
+    } finally {
+      setConfirmation(false)
+    }
   }
 
   async function envoyer() {
@@ -155,6 +155,9 @@ export default function AssistantMedecin() {
   const sansRpps = etat?.connecte && etat.medecin === false
   const restantes = etat?.restantes ? Math.min(etat.restantes.jour, etat.restantes.mois) : null
   const epuise = restantes === 0
+  /** Médecin identifié, mais sans avis de moins d'un an : l'assistant lui en demande un. */
+  const avisDemande = !!etat?.medecin && !etat.avis?.recent
+  const bloque = sansRpps || avisDemande || epuise
 
   return (
     <div ref={haut} className="space-y-6 scroll-mt-24">
@@ -191,6 +194,39 @@ export default function AssistantMedecin() {
       )}
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
 
+      {avisDemande && (
+        <Card>
+          <h2 className="text-sm font-semibold text-navy">
+            {etat.avis ? `Votre avis sur ${etat.avis.logiciel} est-il toujours valable ?` : 'Donnez votre avis pour ouvrir l’assistant'}
+          </h2>
+          <p className="mt-2 text-sm text-gray-600 leading-relaxed">
+            Les réponses viennent des avis des médecins : l’assistant est réservé à ceux qui ont donné ou confirmé le leur depuis
+            moins d’un an.{' '}
+            {etat.avis
+              ? `Le vôtre date du ${new Date(etat.avis.date).toLocaleDateString('fr-FR', { dateStyle: 'long' })}.`
+              : 'Évaluez le logiciel de votre choix, votre question vous attendra ici.'}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {etat.avis ? (
+              <>
+                <Button type="button" size="md" loading={confirmation} leftIcon={<CheckCircle className="w-4 h-4" />}
+                  onClick={() => etat.avis && confirmerAvis(etat.avis)}>
+                  Oui, je le confirme
+                </Button>
+                <Button type="button" variant="ghost" size="md" disabled={confirmation} leftIcon={<Pencil className="w-4 h-4" />}
+                  onClick={() => allerDonnerAvis('/mon-compte/mes-evaluations')}>
+                  Le mettre à jour
+                </Button>
+              </>
+            ) : (
+              <Button type="button" size="md" leftIcon={<Pencil className="w-4 h-4" />} onClick={() => allerDonnerAvis('/solution/noter')}>
+                Évaluer un logiciel
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
       <Card>
         <form onSubmit={(ev) => { ev.preventDefault(); envoyer() }} className="space-y-3">
           <Textarea
@@ -204,7 +240,7 @@ export default function AssistantMedecin() {
             onKeyDown={(ev) => {
               if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent.isComposing) {
                 ev.preventDefault()
-                if (!sansRpps && !epuise) envoyer()
+                if (!bloque) envoyer()
               }
             }}
           />
@@ -215,12 +251,12 @@ export default function AssistantMedecin() {
                   Réservé aux médecins identifiés par Pro Santé Connect :{' '}
                   <Link href="/mon-compte/profil" className="text-accent-blue underline">associez-le à votre compte</Link>.
                 </>
-              ) : epuise ? (
+              ) : avisDemande ? null : epuise ? (
                 etat?.restantes?.mois === 0 ? 'Vos questions du mois sont utilisées.' : 'Vos questions du jour sont utilisées. Revenez demain.'
               ) : restantes !== null ? (
                 `Il vous reste ${restantes} question${restantes > 1 ? 's' : ''} aujourd’hui.`
               ) : etat && !etat.connecte ? (
-                'Réservé aux médecins inscrits. Votre question vous attendra après la connexion.'
+                'Réservé aux médecins qui ont donné leur avis sur un logiciel depuis moins d’un an. Votre question vous attendra après la connexion.'
               ) : null}
             </p>
             <div className="ml-auto flex flex-wrap gap-2">
@@ -233,7 +269,7 @@ export default function AssistantMedecin() {
               {etat && !etat.connecte ? (
                 <Button size="md" disabled={!question.trim()} leftIcon={<LogIn className="w-4 h-4" />}>Me connecter pour envoyer</Button>
               ) : (
-                <Button size="md" loading={!!enCours} disabled={!etat || !question.trim() || sansRpps || epuise} leftIcon={<Send className="w-4 h-4" />}>
+                <Button size="md" loading={!!enCours} disabled={!etat || !question.trim() || bloque} leftIcon={<Send className="w-4 h-4" />}>
                   Envoyer
                 </Button>
               )}

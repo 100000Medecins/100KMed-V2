@@ -37,6 +37,9 @@ export const INFOS_MAX = 4000
 /** Échanges précédents renvoyés au modèle pour les questions de suivi. */
 export const ECHANGES_MAX = 6
 
+/** Dernier avis publié d'un médecin. `recent` : il ouvre l'accès à l'assistant. */
+export type DernierAvis = { solutionId: string; logiciel: string; date: string; recent: boolean }
+
 export type EchangeAssistant = { question: string; reponse: string }
 
 /** Conversation enregistrée, échanges dans l'ordre. `date` : celle de la première question. */

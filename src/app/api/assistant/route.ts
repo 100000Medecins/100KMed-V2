@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { repondreAssistant } from '@/lib/ai/assistant'
-import { lireAcces } from '@/lib/assistant/acces'
+import { dernierAvis, lireAcces } from '@/lib/assistant/acces'
 import { garderEchange } from '@/lib/assistant/echanges'
 import { cloturerQuestion, questionsRestantes, reserverQuestion, QUESTIONS_PAR_JOUR, QUESTIONS_PAR_MOIS } from '@/lib/assistant/limites'
 import { MODELE_ASSISTANT_DEFAUT } from '@/lib/assistant/modeles'
@@ -9,8 +9,8 @@ import { getAssistantActif } from '@/lib/db/settings'
 import type { Json } from '@/types/database'
 
 /**
- * Assistant sur les logiciels, ouvert aux médecins : compte avec RPPS, limites par jour et par mois,
- * et interrupteur de l'admin (`assistant_actif`).
+ * Assistant sur les logiciels, ouvert aux médecins : compte avec RPPS, avis de moins d'un an, limites par
+ * jour et par mois, et interrupteur de l'admin (`assistant_actif`).
  */
 export const maxDuration = 300
 
@@ -18,14 +18,15 @@ const INDISPONIBLE = "L'assistant est momentanément indisponible. Réessayez da
 
 const refus = (status: number, code: string, error: string) => NextResponse.json({ code, error }, { status })
 
-/** État affiché par la page : connecté ou non, médecin identifié, questions restantes. */
+/** État affiché par la page : connecté ou non, médecin identifié, dernier avis, questions restantes. */
 export async function GET() {
   if (!(await getAssistantActif())) return refus(404, 'ferme', "L'assistant n'est pas ouvert.")
   try {
     const acces = await lireAcces()
     if (!acces) return NextResponse.json({ connecte: false })
     if (!acces.medecin) return NextResponse.json({ connecte: true, medecin: false })
-    return NextResponse.json({ connecte: true, medecin: true, restantes: await questionsRestantes(acces.userId) })
+    const [avis, restantes] = await Promise.all([dernierAvis(acces.userId), questionsRestantes(acces.userId)])
+    return NextResponse.json({ connecte: true, medecin: true, avis, restantes })
   } catch (e) {
     console.error('[api:assistant]', e)
     return refus(503, 'indisponible', INDISPONIBLE)
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
     const acces = await lireAcces()
     if (!acces) return refus(401, 'connexion', 'Connectez-vous pour poser votre question.')
     if (!acces.medecin) return refus(403, 'rpps', "L'assistant est réservé aux médecins identifiés par Pro Santé Connect.")
+    if (!(await dernierAvis(acces.userId))?.recent) return refus(403, 'avis', "L'assistant est réservé aux médecins qui ont donné ou confirmé leur avis sur un logiciel depuis moins d'un an.")
     userId = acces.userId
     reservation = await reserverQuestion(userId)
   } catch (e) {
