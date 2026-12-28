@@ -89,15 +89,7 @@ function definition(c: ConversationGardee): TDocumentDefinitions {
     header: {
       margin: [56, 30, 56, 0],
       stack: [
-        {
-          columns: [
-            { image: 'logo', fit: [160, 46], width: 160 },
-            { width: '*', alignment: 'right', margin: [0, 10, 0, 0], stack: [
-              { text: 'contact@100000medecins.org', fontSize: 8, bold: true, color: '#2A3F66' },
-              { text: '100000medecins.org', fontSize: 7.5, color: GRIS, link: SITE },
-            ] },
-          ],
-        },
+        { image: 'logo', fit: [160, 46] },
         { canvas: [{ type: 'rect', x: 0, y: 0, w: 483, h: 3, linearGradient: DEGRADE }], margin: [0, 8, 0, 0] },
       ],
     },
