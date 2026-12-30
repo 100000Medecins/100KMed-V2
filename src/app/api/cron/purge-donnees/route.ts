@@ -3,6 +3,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server'
 import { ilYA, purgerIdentitesSansCompteNiFiche } from '@/lib/annuaire/purge-identites'
 import { purgerFichesInactives } from '@/lib/annuaire/purge-fiches'
 import { envoyeurAvisInactivite } from '@/lib/annuaire/avis-inactivite'
+import { getAssistantDejaOuvert } from '@/lib/db/settings'
 
 /**
  * Purge hebdomadaire des données à durée de conservation limitée, telles qu'annoncées
@@ -14,6 +15,8 @@ import { envoyeurAvisInactivite } from '@/lib/annuaire/avis-inactivite'
  *    chaque étape (charte de l'annuaire, décision de David du 2026-11-28) ;
  *  - identité PSC sans compte ni fiche d'annuaire (identites_psc) : 36 mois après la dernière
  *    connexion PSC (charte de l'annuaire, décision de David du 2026-11-28).
+ *  - assistant : conversations (assistant_echanges) et décompte des questions (assistant_questions),
+ *    12 mois, dès que l'assistant a été ouvert une première fois (décision de David du 2026-12-30).
  * Si ces durées changent, mettre à jour la charte en même temps.
  *
  * Non gaté par `crons_routiniers_actifs` : ce drapeau coupe les envois automatiques aux
@@ -28,6 +31,11 @@ const PURGES = [
   { table: 'activity_log', colonne: 'created_at', mois: 12 },
   { table: 'annuaire_affichages_portables', colonne: 'affiche_le', mois: 12 },
   { table: 'compte_suppressions', colonne: 'deleted_at', mois: 36 },
+] as const
+
+const PURGES_ASSISTANT = [
+  { table: 'assistant_echanges', colonne: 'created_at', mois: 12 },
+  { table: 'assistant_questions', colonne: 'created_at', mois: 12 },
 ] as const
 
 function isAuthorized(req: NextRequest): boolean {
@@ -47,7 +55,8 @@ export async function GET(req: NextRequest) {
   const supabase = createServiceRoleClient()
   const resultats: Record<string, number | string> = {}
 
-  for (const { table, colonne, mois } of PURGES) {
+  const purges = (await getAssistantDejaOuvert()) ? [...PURGES, ...PURGES_ASSISTANT] : PURGES
+  for (const { table, colonne, mois } of purges) {
     const { count, error } = await supabase
       .from(table)
       .delete({ count: 'exact' })
