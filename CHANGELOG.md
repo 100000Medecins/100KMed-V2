@@ -5,6 +5,19 @@
 
 ---
 
+## [2026-12-30] — Assistant : textes légaux et purge liés à l'interrupteur (sur `dev`)
+
+Demande de David : préparer les textes pour la charte de confidentialité, et ne les publier qu'à l'ouverture de l'assistant.
+
+- **Textes** ([textes-legaux.ts](src/lib/assistant/textes-legaux.ts)), validés par David : charte de confidentialité (données, finalités, section « Assistant sur les logiciels », Anthropic parmi les prestataires, durées, cookies), charte de transparence (la phrase « aucune personne ou société tierce n'y a eu […] accès » remplacée : essai avec Bayes Impact, données non identifiantes et effacées ; extraits d'avis transmis à Anthropic), CGU article 1.
+- **Publication** : `setAssistantActif` les écrit dans `pages_statiques` à la **première** ouverture, avant d'allumer. Un passage introuvable (page modifiée entre-temps) ou une panne : l'assistant reste fermé, avec le motif. Fermer ne les retire pas (les conversations restent gardées) ; rouvrir ne les réécrit pas (`getAssistantDejaOuvert` : le réglage existe en base). Pages ensuite modifiables dans l'admin, ancienne version dans l'historique.
+- **Purge hebdomadaire** ([purge-donnees](src/app/api/cron/purge-donnees/route.ts)) : `assistant_echanges` et `assistant_questions` à 12 mois, dès la première ouverture et même après fermeture. Jusque-là, les échanges n'étaient effacés qu'à l'ajout d'un nouveau, le décompte des questions jamais.
+- ⚠️ **Fusionner dans `main` avant d'allumer** : avec le code en production au 28/12, l'interrupteur créerait le réglage sans publier les textes, et ils ne partiraient plus ensuite.
+- Engagements d'Anthropic relus le 30/12 sur ses pages (API commerciale) : suppression sous 30 jours sauf exceptions, pas d'entraînement par défaut, clauses contractuelles types.
+- Vérif : `tsc`, lint, `npm run build` (`/rgpd`, `/cgu`, `/transparence`, `/assistant` `○`). Build local avec relais (écritures en mémoire), Chrome : refus si une page a changé, panne au milieu puis reprise sans doublon, ouverture, fermeture, réouverture ; purge essayée sur une base simulée. Vraie base inchangée.
+
+---
+
 ## [2026-12-28] — Assistant : historique du médecin, exports PDF et texte, étiquettes du label MSP (en production, éteint)
 
 Demandes de David : que le médecin retrouve ses anciennes questions et réponses, et puisse les exporter en texte ou en PDF au format de 100 000 Médecins.

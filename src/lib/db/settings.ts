@@ -88,6 +88,14 @@ export async function getAssistantActifEnBase(): Promise<boolean> {
   return (await getAppSetting<boolean>('assistant_actif', false)) === true
 }
 
+/**
+ * L'assistant a-t-il déjà été ouvert sur le site en ligne, même refermé depuis ? Le réglage n'est
+ * créé qu'à la première ouverture. Ce qui en dépend (textes légaux, purge) ne revient pas en arrière.
+ */
+export async function getAssistantDejaOuvert(): Promise<boolean> {
+  return (await getAppSetting<boolean | null>('assistant_actif', null)) !== null
+}
+
 /** Informations saisies dans l'admin pour l'assistant (offre d'un éditeur, label en cours…). */
 export async function getAssistantInfos(): Promise<string> {
   const v = await getAppSetting<unknown>('assistant_infos', '')
