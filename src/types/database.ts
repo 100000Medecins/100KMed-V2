@@ -2604,6 +2604,7 @@ export type Database = {
           is_actif: boolean | null
           is_complete: boolean | null
           is_etudiant: boolean | null
+          lieu_exercice: string | null
           mode_exercice: string | null
           mode_exercice_secondaire: string | null
           niveau_outils_numeriques: string | null
@@ -2635,6 +2636,7 @@ export type Database = {
           is_actif?: boolean | null
           is_complete?: boolean | null
           is_etudiant?: boolean | null
+          lieu_exercice?: string | null
           mode_exercice?: string | null
           mode_exercice_secondaire?: string | null
           niveau_outils_numeriques?: string | null
@@ -2666,6 +2668,7 @@ export type Database = {
           is_actif?: boolean | null
           is_complete?: boolean | null
           is_etudiant?: boolean | null
+          lieu_exercice?: string | null
           mode_exercice?: string | null
           mode_exercice_secondaire?: string | null
           niveau_outils_numeriques?: string | null

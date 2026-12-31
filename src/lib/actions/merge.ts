@@ -127,8 +127,8 @@ export async function mergeAccounts(
   // ⚠️ L'UPDATE est DIFFÉRÉ après la suppression du compte source (plus bas) : l'appliquer
   // ici créerait deux lignes avec le même RPPS → violation UNIQUE(users.rpps) dès qu'on
   // conserve le compte email/mdp (rpps NULL) et supprime le compte PSC (porteur du RPPS).
-  const { data: keepProfile } = await s.from('users').select('rpps').eq('id', keepId).single()
-  const { data: deleteProfile } = await s.from('users').select('rpps, nom, prenom, specialite, mode_exercice').eq('id', deleteId).single()
+  const { data: keepProfile } = await s.from('users').select('rpps, lieu_exercice').eq('id', keepId).single()
+  const { data: deleteProfile } = await s.from('users').select('rpps, nom, prenom, specialite, mode_exercice, lieu_exercice').eq('id', deleteId).single()
   let rppsUpdate: Record<string, unknown> | null = null
   if (!keepProfile?.rpps && deleteProfile?.rpps) {
     rppsUpdate = { rpps: deleteProfile.rpps }
@@ -136,6 +136,10 @@ export async function mergeAccounts(
     if (deleteProfile.prenom) rppsUpdate.prenom = deleteProfile.prenom
     if (deleteProfile.specialite) rppsUpdate.specialite = deleteProfile.specialite
     if (deleteProfile.mode_exercice) rppsUpdate.mode_exercice = deleteProfile.mode_exercice
+  }
+  // Saisi par le médecin (PSC ne le fournit pas) : repris si le compte conservé n'en a pas.
+  if (!keepProfile?.lieu_exercice && deleteProfile?.lieu_exercice) {
+    rppsUpdate = { ...rppsUpdate, lieu_exercice: deleteProfile.lieu_exercice }
   }
 
   // Migrer les questionnaires de thèse créés par le compte supprimé

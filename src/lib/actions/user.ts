@@ -11,6 +11,7 @@ import { generateResetToken, verifyResetToken } from '@/lib/email/reset-token'
 import { generateEmailChangeToken } from '@/lib/email/email-change-token'
 import { logActivity, ACTIVITY_TYPES } from '@/lib/activity/log'
 import { verifyTurnstileToken } from '@/lib/turnstile'
+import { LIEUX_EXERCICE } from '@/lib/constants/profil'
 import sgMail from '@sendgrid/mail'
 import { EMAIL_SENDER } from '@/lib/email/sender'
 import { trouverEvaluationsEnAttente, rattacherEvaluationsEnAttente, estRattachee, assurerSuiviFinalise, adressesProuvees } from '@/lib/evaluations/en-attente-psc'
@@ -763,7 +764,7 @@ export async function createEditeurClaim(params: {
 /** Colonnes de `users` que `updateProfile` accepte (liste blanche, cf. la fonction). */
 const CHAMPS_PROFIL_MODIFIABLES = [
   'nom', 'prenom', 'pseudo', 'annee_naissance', 'specialite', 'specialite_secondaire',
-  'mode_exercice', 'mode_exercice_secondaire', 'densite_population', 'niveau_outils_numeriques',
+  'mode_exercice', 'mode_exercice_secondaire', 'lieu_exercice', 'densite_population', 'niveau_outils_numeriques',
   'gestion_accueil', 'contact_telephone', 'contact_adresse', 'contact_cp', 'contact_ville', 'contact_pays',
 ] as const
 
@@ -780,6 +781,7 @@ export async function updateProfile(userData: {
   specialite_secondaire?: string | null
   mode_exercice?: string
   mode_exercice_secondaire?: string | null
+  lieu_exercice?: string | null
   densite_population?: string
   niveau_outils_numeriques?: string
   gestion_accueil?: string
@@ -795,6 +797,10 @@ export async function updateProfile(userData: {
     data: { user },
   } = await authClient.auth.getUser()
   if (!user) throw new Error('Non authentifié')
+  // Affiché publiquement à côté des avis : seules les valeurs proposées sont acceptées.
+  if (userData.lieu_exercice && !LIEUX_EXERCICE.includes(userData.lieu_exercice)) {
+    throw new Error("Lieu d'exercice inconnu")
+  }
 
   // Service role pour bypasser le RLS sur toutes les opérations suivantes
   const supabase = createServiceRoleClient()
