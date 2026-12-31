@@ -5,13 +5,14 @@
 
 ---
 
-## [2026-12-31] — Pro Santé Connect : un médecin libéral affiché « Bénévole » (sur `dev`)
+## [2026-12-31] — Pro Santé Connect : un médecin libéral affiché « Bénévole » (en production)
 
 Signalement d'un médecin : profil « Bénévole », non modifiable, alors qu'il est libéral.
 
 - Cause : le mode d'exercice venait de la **première** activité transmise par PSC. Ce médecin en a deux dans l'annuaire RPPS public, un mandat bénévole à l'URPS puis son cabinet libéral.
 - [psc-specialites.ts](src/lib/auth/psc-specialites.ts) `extractModeExercice` : première activité libérale ou salariée, toutes activités parcourues ; « Bénévole » n'est plus jamais enregistré. Aucune des deux : champ vide, donc modifiable par le médecin. Inchangé pour les autres (l'ordre de PSC reste suivi). [psc-callback](src/app/api/auth/psc-callback/route.ts) utilise cette fonction au lieu de sa copie.
-- Fiche corrigée en base (seule concernée, sauvegarde dans `backups/`). **Tant que le correctif n'est pas en production, une reconnexion PSC de ce médecin remet « Bénévole ».**
+- Fiche corrigée en base (seule concernée, sauvegarde dans `backups/`).
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`5cdb596`, arbre identique à `dev`), Vercel « Production » `success`. Sur `www` : accueil, blog et connexion en 200, retour PSC sans code renvoyé vers `/connexion` ; aucun « Bénévole » en base.
 - Vérif : 10 cas sur 10 pour la fonction, `tsc`, lint, `npm run build`. **Non essayé** : une vraie connexion PSC.
 
 ---
