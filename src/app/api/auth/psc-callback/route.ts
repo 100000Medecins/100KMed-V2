@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServiceRoleClient, createServerClient } from '@/lib/supabase/server'
 import { exchangePscCode, getPscUserInfo, extractRpps, extractCodeProfession, retirerPrefixeEtat } from '@/lib/auth/psc'
+import { extractModeExercice } from '@/lib/auth/psc-specialites'
 import { cheminInterne, COOKIE_RETOUR } from '@/lib/auth/redirection'
 import { generateFusionToken } from '@/lib/auth/fusionToken'
 import { retryTransientAuth } from '@/lib/supabase/retry'
@@ -19,13 +20,6 @@ function extractSpecialiteCode(userInfo: Record<string, unknown>): string | null
   const exercice = ref?.exercices?.[0]
   if (!exercice || exercice.codeTypeSavoirFaire !== 'S') return null
   return exercice.codeSavoirFaire ?? null
-}
-
-function extractModeExercice(userInfo: Record<string, unknown>): string | null {
-  const ref = userInfo.SubjectRefPro as { exercices?: Array<{ activities?: Array<{ codeModeExercice?: string }> }> } | undefined
-  const code = ref?.exercices?.[0]?.activities?.[0]?.codeModeExercice
-  const map: Record<string, string> = { L: 'Libéral', S: 'Salarié', B: 'Bénévole' }
-  return map[code ?? ''] ?? null
 }
 
 /** Log non bloquant d'une étape du handoff de session PSC (table `psc_session_events`). */

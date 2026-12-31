@@ -54,7 +54,7 @@ PSC endpoints (env-dependent via `NEXT_PUBLIC_PSC_ENV=bas|production`):
 - **BAS (test)**: auth=`wallet.bas.psc.esante.gouv.fr/auth`, token/userinfo=`auth.bas.psc.esante.gouv.fr/auth/realms/esante-wallet/protocol/openid-connect/[token|userinfo]`
 - **Production**: auth=`wallet.esw.esante.gouv.fr/auth`, token/userinfo=`auth.esw.esante.gouv.fr/...`
 
-PSC userInfo provides: `given_name`, `family_name`, `email`, `preferred_username` (= RPPS), `SubjectRefPro.exercices[0]` for speciality (codeSavoirFaire, type='S') and mode d'exercice (activities[0].codeModeExercice: L=Libéral, S=Salarié).
+PSC userInfo provides: `given_name`, `family_name`, `email`, `preferred_username` (= RPPS), `SubjectRefPro.exercices[0]` for speciality (codeSavoirFaire, type='S') and mode d'exercice (`codeModeExercice` of the first activity that is L=Libéral or S=Salarié, across all `exercices[].activities[]`; B=Bénévole is skipped).
 
 Speciality SM codes are resolved to French labels via `SM_SPECIALITES` map in `src/lib/constants/profil.ts`.
 

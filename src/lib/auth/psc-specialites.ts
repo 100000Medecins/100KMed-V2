@@ -102,12 +102,12 @@ export const PSC_SPECIALITES: Record<string, string> = {
 }
 
 /**
- * Codes PSC pour le mode d'exercice.
+ * Codes PSC pour le mode d'exercice. « B » (bénévole) est volontairement absent : il décrit
+ * une activité annexe (URPS, association…), pas la façon dont le médecin exerce.
  */
 export const PSC_MODE_EXERCICE: Record<string, string> = {
   L: 'Libéral',
   S: 'Salarié',
-  B: 'Bénévole',
 }
 
 /**
@@ -132,10 +132,18 @@ export function extractSpecialiteCode(userInfo: Record<string, unknown>): string
 }
 
 /**
- * Extrait le mode d'exercice depuis SubjectRefPro.
+ * Extrait le mode d'exercice depuis SubjectRefPro : première activité libérale ou salariée,
+ * dans l'ordre transmis par PSC. Un médecin peut avoir plusieurs activités, et la première
+ * n'est pas toujours son exercice (libéral affiché « Bénévole » pour un mandat à l'URPS,
+ * signalé le 2026-12-31). Aucune : `null`, le médecin choisit lui-même dans son profil.
  */
 export function extractModeExercice(userInfo: Record<string, unknown>): string | null {
   const ref = userInfo.SubjectRefPro as { exercices?: Array<{ activities?: Array<{ codeModeExercice?: string }> }> } | undefined
-  const code = ref?.exercices?.[0]?.activities?.[0]?.codeModeExercice
-  return PSC_MODE_EXERCICE[code ?? ''] ?? null
+  for (const exercice of ref?.exercices ?? []) {
+    for (const activite of exercice.activities ?? []) {
+      const mode = PSC_MODE_EXERCICE[activite.codeModeExercice ?? '']
+      if (mode) return mode
+    }
+  }
+  return null
 }
