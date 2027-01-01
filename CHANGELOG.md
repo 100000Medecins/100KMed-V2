@@ -5,13 +5,27 @@
 
 ---
 
-## [2026-12-31] — Pro Santé Connect : un médecin libéral affiché « Bénévole » (sur `dev`)
+## [2027-01-01] — Profil : champ « Lieu d'exercice », facultatif, affiché à côté des avis (sur dev)
+
+Suite du signalement « Bénévole » : un médecin en MSP n'avait aucun moyen de l'indiquer. L'ancien site rangeait ce lieu dans `mode_exercice` (SOLO, GROUPE, MSP, CENTRE), écrasé par « Libéral » ou « Salarié » à la première reconnexion Pro Santé Connect.
+
+- **Nouvelle colonne `users.lieu_exercice`** (texte, sans droit public supplémentaire), SQL lancé par David et vérifié. Les 862 anciennes valeurs encore présentes y sont recopiées : Cabinet de groupe 309, Cabinet individuel 290, MSP 190, Centre de santé 73. `mode_exercice` n'est pas modifié. Les valeurs écrasées avant cette date sont perdues.
+- **[Profil](src/app/mon-compte/profil/page.tsx)** : cinq choix (`LIEUX_EXERCICE` dans [profil.ts](src/lib/constants/profil.ts), avec « Hôpital ou clinique »), modifiables aussi par les comptes Pro Santé Connect, second clic pour retirer, masqué pour les éditeurs. `updateProfile` refuse une valeur hors liste. Champ volontairement absent de `/completer-profil`, pour ne pas allonger l'inscription.
+- **Avis** ([ConfrereTestimonials](src/components/solutions/detail/ConfrereTestimonials.tsx)) : « Libéral · MSP · Médecin généraliste ». Les anciens codes ne sont plus traités comme des modes d'exercice (`modeExerciceReel`) : à l'ouverture du profil, le médecin choisit un vrai mode.
+- [Statistiques](src/app/admin/statistiques/page.tsx) : répartition par lieu ; les anciens codes comptent comme mode « Non renseigné ». [Fusion de comptes](src/lib/actions/merge.ts) : lieu repris du compte supprimé si l'autre n'en a pas.
+- Défaut plus ancien corrigé au passage : sur mobile et tablette, « + Ajouter un mode d'exercice secondaire » dépassait de son cadre ; il passe à la ligne (vérifié de 320 à 1280 px).
+- Vérif : `tsc`, `npm run build` (fiches `●`, profil `○`), types identiques à ceux générés depuis la base. Build local avec relais (aucune écriture dans la vraie base), Chrome, 33 contrôles sur 33 : enregistrement, rechargement, retrait, valeur falsifiée refusée, ancienne fiche, éditeur, mobile, avis, statistiques. **Non essayé** : la fusion de comptes et une vraie connexion PSC.
+
+---
+
+## [2026-12-31] — Pro Santé Connect : un médecin libéral affiché « Bénévole » (en production)
 
 Signalement d'un médecin : profil « Bénévole », non modifiable, alors qu'il est libéral.
 
 - Cause : le mode d'exercice venait de la **première** activité transmise par PSC. Ce médecin en a deux dans l'annuaire RPPS public, un mandat bénévole à l'URPS puis son cabinet libéral.
 - [psc-specialites.ts](src/lib/auth/psc-specialites.ts) `extractModeExercice` : première activité libérale ou salariée, toutes activités parcourues ; « Bénévole » n'est plus jamais enregistré. Aucune des deux : champ vide, donc modifiable par le médecin. Inchangé pour les autres (l'ordre de PSC reste suivi). [psc-callback](src/app/api/auth/psc-callback/route.ts) utilise cette fonction au lieu de sa copie.
-- Fiche corrigée en base (seule concernée, sauvegarde dans `backups/`). **Tant que le correctif n'est pas en production, une reconnexion PSC de ce médecin remet « Bénévole ».**
+- Fiche corrigée en base (seule concernée, sauvegarde dans `backups/`).
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`5cdb596`, arbre identique à `dev`), Vercel « Production » `success`. Sur `www` : accueil, blog et connexion en 200, retour PSC sans code renvoyé vers `/connexion` ; aucun « Bénévole » en base.
 - Vérif : 10 cas sur 10 pour la fonction, `tsc`, lint, `npm run build`. **Non essayé** : une vraie connexion PSC.
 
 ---

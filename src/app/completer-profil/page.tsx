@@ -10,7 +10,7 @@ import type { EditeurClaimOption, CompleterProfilStep } from '@/lib/actions/user
 import { getNotificationPreferences, updateNotificationPreferences } from '@/lib/actions/notifications'
 import type { NotificationPreferences } from '@/lib/actions/notifications'
 import NotificationPreferencesList from '@/components/notifications/NotificationPreferencesList'
-import { SPECIALITES, MODES_EXERCICE } from '@/lib/constants/profil'
+import { SPECIALITES, MODES_EXERCICE, modeExerciceReel } from '@/lib/constants/profil'
 import { createClient } from '@/lib/supabase/client'
 import Modal from '@/components/ui/Modal'
 import { Lock, Mail, AlertCircle } from 'lucide-react'
@@ -129,7 +129,7 @@ export default function CompleterProfilPage() {
       setNom(profile?.nom || String(user?.user_metadata?.family_name || ''))
       setPrenom(profile?.prenom || String(user?.user_metadata?.given_name || ''))
       setSpecialite(profile?.specialite || String(user?.user_metadata?.specialite || ''))
-      setModeExercice(prev => prev || profile?.mode_exercice || String(user?.user_metadata?.mode_exercice || ''))
+      setModeExercice(prev => prev || modeExerciceReel(profile?.mode_exercice) || String(user?.user_metadata?.mode_exercice || ''))
 
       if (profile?.contact_email) {
         setContactEmail(profile.contact_email)

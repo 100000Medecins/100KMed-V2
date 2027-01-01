@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { resolveSpecialite } from '@/lib/auth/psc-specialites'
+import { modeExerciceReel } from '@/lib/constants/profil'
 import {
   MessageSquare,
   Users,
@@ -62,12 +63,12 @@ async function getStats() {
   // ── Users ──
   const allUsers = await fetchAll<{
     id: string; specialite: string | null; mode_exercice: string | null
-    densite_population: string | null; annee_naissance: number | null
+    lieu_exercice: string | null; densite_population: string | null; annee_naissance: number | null
     is_actif: boolean; is_complete: boolean; created_at: string | null
   }>(
     supabase
       .from('users')
-      .select('id, specialite, mode_exercice, densite_population, annee_naissance, is_actif, is_complete, created_at')
+      .select('id, specialite, mode_exercice, lieu_exercice, densite_population, annee_naissance, is_actif, is_complete, created_at')
   )
   const totalUsers = allUsers.length
   const completedProfiles = allUsers.filter((u) => u.is_complete).length
@@ -281,10 +282,19 @@ async function getStats() {
   // ── Utilisateurs par mode d'exercice ──
   const modeCount: Record<string, number> = {}
   for (const u of allUsers) {
-    const mode = (u.mode_exercice as string) || 'Non renseigné'
+    const mode = modeExerciceReel(u.mode_exercice) || 'Non renseigné'
     modeCount[mode] = (modeCount[mode] || 0) + 1
   }
   const usersByMode = Object.entries(modeCount)
+    .map(([nom, count]) => ({ nom, count }))
+    .sort((a, b) => b.count - a.count)
+
+  // ── Utilisateurs par lieu d'exercice (facultatif : « non renseigné » écarté, il écraserait le reste) ──
+  const lieuCount: Record<string, number> = {}
+  for (const u of allUsers) {
+    if (u.lieu_exercice) lieuCount[u.lieu_exercice] = (lieuCount[u.lieu_exercice] || 0) + 1
+  }
+  const usersByLieu = Object.entries(lieuCount)
     .map(([nom, count]) => ({ nom, count }))
     .sort((a, b) => b.count - a.count)
 
@@ -305,6 +315,7 @@ async function getStats() {
     topRated,
     usersBySpecialite,
     usersByMode,
+    usersByLieu,
     evalsRecentes,
     evalsAnciennes,
     pctRecentes,
@@ -810,12 +821,21 @@ export default async function AdminStatistiquesPage() {
           )}
         </Panel>
 
-        <Panel
-          icon={<Briefcase className="w-5 h-5 text-navy" />}
-          title="Mode d'exercice"
-        >
-          <DonutChart data={stats.usersByMode} label="users" size={130} />
-        </Panel>
+        <div className="space-y-6">
+          <Panel
+            icon={<Briefcase className="w-5 h-5 text-navy" />}
+            title="Mode d'exercice"
+          >
+            <DonutChart data={stats.usersByMode} label="users" size={130} />
+          </Panel>
+
+          <Panel
+            icon={<Briefcase className="w-5 h-5 text-navy" />}
+            title="Lieu d'exercice (si renseigné)"
+          >
+            <DonutChart data={stats.usersByLieu} label="users" size={130} />
+          </Panel>
+        </div>
       </div>
 
       {/* ══════════════════════════════════════════════════════════════ */}

@@ -47,6 +47,26 @@ export const MODES_EXERCICE = [
   'Éditeur',
 ]
 
+/** Lieu d'exercice : facultatif, choisi par le médecin (Pro Santé Connect ne le modifie jamais). */
+export const LIEUX_EXERCICE = [
+  'Cabinet individuel',
+  'Cabinet de groupe',
+  'MSP',
+  'Centre de santé',
+  'Hôpital ou clinique',
+]
+
+/**
+ * L'ancien site rangeait le lieu d'exercice dans `mode_exercice`. Ces valeurs ont été recopiées
+ * dans `lieu_exercice` ; dans `mode_exercice`, elles valent « non renseigné ».
+ */
+const ANCIENS_LIEUX_DANS_MODE = ['SOLO', 'GROUPE', 'MSP', 'CENTRE']
+
+/** Mode d'exercice réel, ou `null` si la valeur est vide ou est un lieu de l'ancien site. */
+export function modeExerciceReel(mode: string | null | undefined): string | null {
+  return mode && !ANCIENS_LIEUX_DANS_MODE.includes(mode) ? mode : null
+}
+
 /**
  * Correspondance code SM (Pro Santé Connect / DMP) → nom de spécialité.
  * Source : https://smt.esante.gouv.fr/fhir/ValueSet/JDV-J65-SubjectRole-DMP

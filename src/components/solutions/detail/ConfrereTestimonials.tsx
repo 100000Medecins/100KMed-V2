@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import StarRating from '@/components/ui/StarRating'
 import Button from '@/components/ui/Button'
 import Select from '@/components/ui/Select'
-import { resolveSpecialite } from '@/lib/constants/profil'
+import { modeExerciceReel, resolveSpecialite } from '@/lib/constants/profil'
 import { getCritereLabels } from '@/lib/constants/criteres'
 import { getDisplayName } from '@/lib/displayName'
 
@@ -16,7 +16,7 @@ type TriAvis = 'date' | 'date_asc' | 'note' | 'note_asc'
 interface Avis {
   id: string
   userId: string
-  user: { pseudo: string | null; nom: string | null; prenom: string | null; portrait: string | null; specialite: string | null; specialite_secondaire: string | null; mode_exercice: string | null; mode_exercice_secondaire: string | null } | null
+  user: { pseudo: string | null; nom: string | null; prenom: string | null; portrait: string | null; specialite: string | null; specialite_secondaire: string | null; mode_exercice: string | null; mode_exercice_secondaire: string | null; lieu_exercice: string | null } | null
   moyenne: number | null
   date: string | null
   commentaire: string | null
@@ -154,14 +154,14 @@ export default function ConfrereTestimonials({
                     <p className="text-xs text-gray-400">
                       {(() => {
                         // Mode(s) et spécialité(s) : primaire + secondaire éventuel, joints par « & »
-                        const modes = [item.user?.mode_exercice, item.user?.mode_exercice_secondaire]
+                        const modes = [modeExerciceReel(item.user?.mode_exercice), item.user?.mode_exercice_secondaire]
                           .filter(Boolean)
                           .join(' & ')
                         const specialites = [item.user?.specialite, item.user?.specialite_secondaire]
                           .map((s) => resolveSpecialite(s ?? null))
                           .filter(Boolean)
                           .join(' & ')
-                        return [modes, specialites].filter(Boolean).join(' · ')
+                        return [modes, item.user?.lieu_exercice, specialites].filter(Boolean).join(' · ')
                       })()}
                     </p>
                     {item.duree != null && (

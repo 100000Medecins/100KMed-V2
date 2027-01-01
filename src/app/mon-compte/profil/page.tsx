@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/components/providers/AuthProvider'
 import { updateProfile, cancelEmailChange, requestEmailChange, getEditeurClaimOptions, createEditeurClaim, rattacherEvalsAnonymes, getAvatars, removeAvatar, deletePersonalAvatar } from '@/lib/actions/user'
 import type { EditeurClaimOption } from '@/lib/actions/user'
-import { SPECIALITES, MODES_EXERCICE, SM_SPECIALITES } from '@/lib/constants/profil'
+import { SPECIALITES, MODES_EXERCICE, LIEUX_EXERCICE, SM_SPECIALITES, modeExerciceReel } from '@/lib/constants/profil'
 import { getDisplayName } from '@/lib/displayName'
 import Button from '@/components/ui/Button'
 import PasswordInput from '@/components/ui/PasswordInput'
@@ -31,6 +31,7 @@ export default function ProfilPage() {
   // primaires figés par PSC (ex. exercice mixte libéral/salarié inexprimable via PSC).
   const [specialiteSecondaire, setSpecialiteSecondaire] = useState('')
   const [modeExerciceSecondaire, setModeExerciceSecondaire] = useState('')
+  const [lieuExercice, setLieuExercice] = useState('')
   const [secSpecOpen, setSecSpecOpen] = useState(false)
   const [secModeOpen, setSecModeOpen] = useState(false)
   const [selectedAvatar, setSelectedAvatar] = useState<string | null>(null)
@@ -84,7 +85,7 @@ export default function ProfilPage() {
   const [resetSent, setResetSent] = useState(false)
 
   const supabaseRef = useRef(createClient())
-  const initialValuesRef = useRef({ nom: '', prenom: '', pseudo: '', specialite: '', specialiteSecondaire: '', modeExercice: '', modeExerciceSecondaire: '', selectedAvatar: null as string | null })
+  const initialValuesRef = useRef({ nom: '', prenom: '', pseudo: '', specialite: '', specialiteSecondaire: '', modeExercice: '', modeExerciceSecondaire: '', lieuExercice: '', selectedAvatar: null as string | null })
 
   // Charger le profil existant
   useEffect(() => {
@@ -99,7 +100,7 @@ export default function ProfilPage() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data } = await (supabase as any)
           .from('users')
-          .select('nom, prenom, pseudo, specialite, specialite_secondaire, mode_exercice, mode_exercice_secondaire, portrait, rpps, contact_email')
+          .select('nom, prenom, pseudo, specialite, specialite_secondaire, mode_exercice, mode_exercice_secondaire, lieu_exercice, portrait, rpps, contact_email')
           .eq('id', user.id)
           .single()
 
@@ -131,9 +132,10 @@ export default function ProfilPage() {
           const sp = data.specialite || ''
           const resolved = SM_SPECIALITES[sp] ?? sp
           const loadedSpecialite = SPECIALITES.includes(resolved) ? resolved : sp
-          const loadedModeExercice = data.mode_exercice || ''
+          const loadedModeExercice = modeExerciceReel(data.mode_exercice) || ''
           const loadedSpecialiteSecondaire = data.specialite_secondaire || ''
           const loadedModeExerciceSecondaire = data.mode_exercice_secondaire || ''
+          const loadedLieuExercice = data.lieu_exercice || ''
           const loadedAvatar = data.portrait || null
 
           const loadedPseudo = data.pseudo || ''
@@ -145,8 +147,9 @@ export default function ProfilPage() {
           setModeExercice(loadedModeExercice)
           setSpecialiteSecondaire(loadedSpecialiteSecondaire)
           setModeExerciceSecondaire(loadedModeExerciceSecondaire)
+          setLieuExercice(loadedLieuExercice)
           setSelectedAvatar(loadedAvatar)
-          initialValuesRef.current = { nom: loadedNom, prenom: loadedPrenom, pseudo: loadedPseudo, specialite: loadedSpecialite, specialiteSecondaire: loadedSpecialiteSecondaire, modeExercice: loadedModeExercice, modeExerciceSecondaire: loadedModeExerciceSecondaire, selectedAvatar: loadedAvatar }
+          initialValuesRef.current = { nom: loadedNom, prenom: loadedPrenom, pseudo: loadedPseudo, specialite: loadedSpecialite, specialiteSecondaire: loadedSpecialiteSecondaire, modeExercice: loadedModeExercice, modeExerciceSecondaire: loadedModeExerciceSecondaire, lieuExercice: loadedLieuExercice, selectedAvatar: loadedAvatar }
 
           const fromPsc = !!data.rpps
           setIsFromPsc(fromPsc)
@@ -273,6 +276,7 @@ export default function ProfilPage() {
     specialiteSecondaire !== initialValuesRef.current.specialiteSecondaire ||
     modeExercice !== initialValuesRef.current.modeExercice ||
     modeExerciceSecondaire !== initialValuesRef.current.modeExerciceSecondaire ||
+    lieuExercice !== initialValuesRef.current.lieuExercice ||
     selectedAvatar !== initialValuesRef.current.selectedAvatar
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -291,6 +295,7 @@ export default function ProfilPage() {
         specialite_secondaire: isEditeur ? null : (specialiteSecondaire || null),
         mode_exercice: modeExercice,
         mode_exercice_secondaire: isEditeur ? null : (modeExerciceSecondaire || null),
+        lieu_exercice: isEditeur ? null : (lieuExercice || null),
       })
 
       // Ne créer un nouveau claim que si aucun claim verrouillé (approuvé ou en attente) n'existe
@@ -318,7 +323,7 @@ export default function ProfilPage() {
       if (selectedAvatar !== initialValuesRef.current.selectedAvatar) {
         window.dispatchEvent(new Event('avatar-changed'))
       }
-      initialValuesRef.current = { nom: nom.trim(), prenom: prenom.trim(), pseudo: pseudo.trim(), specialite, specialiteSecondaire, modeExercice, modeExerciceSecondaire, selectedAvatar }
+      initialValuesRef.current = { nom: nom.trim(), prenom: prenom.trim(), pseudo: pseudo.trim(), specialite, specialiteSecondaire, modeExercice, modeExerciceSecondaire, lieuExercice, selectedAvatar }
       setSuccess('Profil mis à jour avec succès.')
       document.documentElement.scrollTop = 0
       document.body.scrollTop = 0
@@ -446,7 +451,7 @@ export default function ProfilPage() {
       <button
         type="button"
         onClick={() => setSecModeOpen(true)}
-        className="text-xs font-medium text-accent-blue hover:underline shrink-0"
+        className="text-xs font-medium text-accent-blue hover:underline text-left"
       >
         + Ajouter un mode d&apos;exercice secondaire
       </button>
@@ -459,7 +464,7 @@ export default function ProfilPage() {
       <button
         type="button"
         onClick={() => setSecSpecOpen(true)}
-        className="text-xs font-medium text-accent-blue hover:underline shrink-0"
+        className="text-xs font-medium text-accent-blue hover:underline text-left"
       >
         + Ajouter une autre spécialité
       </button>
@@ -494,6 +499,36 @@ export default function ProfilPage() {
         >
           Retirer
         </button>
+      </div>
+    )
+  }
+
+  // Lieu d'exercice : facultatif, modifiable aussi par les comptes PSC. Un second clic le retire.
+  const renderLieuExercice = () => {
+    if (isEditeur) return null
+    return (
+      <div className="sm:col-span-2">
+        <p className="block text-xs font-medium text-gray-600 mb-1">
+          Lieu d&apos;exercice <span className="text-gray-400 font-normal">(facultatif)</span>
+        </p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Lieu d'exercice">
+          {LIEUX_EXERCICE.map((lieu) => (
+            <button
+              key={lieu}
+              type="button"
+              aria-pressed={lieuExercice === lieu}
+              onClick={() => setLieuExercice(lieu === lieuExercice ? '' : lieu)}
+              className={`px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
+                lieuExercice === lieu
+                  ? 'bg-navy text-white border-navy'
+                  : 'bg-white text-gray-600 border-gray-200 hover:border-navy'
+              }`}
+            >
+              {lieu}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-400 mt-1">Affiché à côté de vos avis publiés.</p>
       </div>
     )
   }
@@ -683,7 +718,7 @@ export default function ProfilPage() {
                   via CPF sans spécialité renvoyée) — sinon champ requis invisible = blocage. */}
               {specialite ? (
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                     <label className="block text-xs font-medium text-gray-600">Spécialité</label>
                     {renderSpecialiteSecondaireTrigger()}
                   </div>
@@ -714,7 +749,7 @@ export default function ProfilPage() {
               {/* Mode d'exercice : idem — éditable si PSC ne l'a pas fourni (Éditeur exclu). */}
               {modeExercice ? (
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                     <label className="block text-xs font-medium text-gray-600">Mode d&apos;exercice</label>
                     {renderModeSecondaireTrigger()}
                   </div>
@@ -747,6 +782,7 @@ export default function ProfilPage() {
                   </div>
                 </div>
               )}
+              {renderLieuExercice()}
               {/* Pseudo — éditable même pour les comptes PSC */}
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-gray-600 mb-1">Pseudo</label>
@@ -809,7 +845,7 @@ export default function ProfilPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {!isEditeur && (
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                       <label className="block text-xs font-medium text-gray-600">Spécialité <span className="text-red-500 font-bold">*</span></label>
                       {renderSpecialiteSecondaireTrigger()}
                     </div>
@@ -828,7 +864,7 @@ export default function ProfilPage() {
                   </div>
                 )}
                 <div className={isEditeur ? 'sm:col-span-2' : ''}>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                     <label className="block text-xs font-medium text-gray-600">Mode d&apos;exercice <span className="text-red-500 font-bold">*</span></label>
                     {renderModeSecondaireTrigger()}
                   </div>
@@ -851,6 +887,8 @@ export default function ProfilPage() {
                   {renderModeSecondaire()}
                 </div>
               </div>
+
+              {renderLieuExercice()}
 
               {isEditeur && (
                 <div className="pt-2 border-t border-gray-100 space-y-3">
