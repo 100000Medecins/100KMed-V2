@@ -451,7 +451,7 @@ export default function ProfilPage() {
       <button
         type="button"
         onClick={() => setSecModeOpen(true)}
-        className="text-xs font-medium text-accent-blue hover:underline shrink-0"
+        className="text-xs font-medium text-accent-blue hover:underline text-left"
       >
         + Ajouter un mode d&apos;exercice secondaire
       </button>
@@ -464,7 +464,7 @@ export default function ProfilPage() {
       <button
         type="button"
         onClick={() => setSecSpecOpen(true)}
-        className="text-xs font-medium text-accent-blue hover:underline shrink-0"
+        className="text-xs font-medium text-accent-blue hover:underline text-left"
       >
         + Ajouter une autre spécialité
       </button>
@@ -718,7 +718,7 @@ export default function ProfilPage() {
                   via CPF sans spécialité renvoyée) — sinon champ requis invisible = blocage. */}
               {specialite ? (
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                     <label className="block text-xs font-medium text-gray-600">Spécialité</label>
                     {renderSpecialiteSecondaireTrigger()}
                   </div>
@@ -749,7 +749,7 @@ export default function ProfilPage() {
               {/* Mode d'exercice : idem — éditable si PSC ne l'a pas fourni (Éditeur exclu). */}
               {modeExercice ? (
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                     <label className="block text-xs font-medium text-gray-600">Mode d&apos;exercice</label>
                     {renderModeSecondaireTrigger()}
                   </div>
@@ -845,7 +845,7 @@ export default function ProfilPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {!isEditeur && (
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                       <label className="block text-xs font-medium text-gray-600">Spécialité <span className="text-red-500 font-bold">*</span></label>
                       {renderSpecialiteSecondaireTrigger()}
                     </div>
@@ -864,7 +864,7 @@ export default function ProfilPage() {
                   </div>
                 )}
                 <div className={isEditeur ? 'sm:col-span-2' : ''}>
-                  <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                     <label className="block text-xs font-medium text-gray-600">Mode d&apos;exercice <span className="text-red-500 font-bold">*</span></label>
                     {renderModeSecondaireTrigger()}
                   </div>

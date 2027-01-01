@@ -13,7 +13,8 @@ Suite du signalement « Bénévole » : un médecin en MSP n'avait aucun moyen d
 - **[Profil](src/app/mon-compte/profil/page.tsx)** : cinq choix (`LIEUX_EXERCICE` dans [profil.ts](src/lib/constants/profil.ts), avec « Hôpital ou clinique »), modifiables aussi par les comptes Pro Santé Connect, second clic pour retirer, masqué pour les éditeurs. `updateProfile` refuse une valeur hors liste. Champ volontairement absent de `/completer-profil`, pour ne pas allonger l'inscription.
 - **Avis** ([ConfrereTestimonials](src/components/solutions/detail/ConfrereTestimonials.tsx)) : « Libéral · MSP · Médecin généraliste ». Les anciens codes ne sont plus traités comme des modes d'exercice (`modeExerciceReel`) : à l'ouverture du profil, le médecin choisit un vrai mode.
 - [Statistiques](src/app/admin/statistiques/page.tsx) : répartition par lieu ; les anciens codes comptent comme mode « Non renseigné ». [Fusion de comptes](src/lib/actions/merge.ts) : lieu repris du compte supprimé si l'autre n'en a pas.
-- Vérif : `tsc`, `npm run build` (fiches `●`, profil `○`), types identiques à ceux générés depuis la base. Build local avec relais (aucune écriture dans la vraie base), Chrome, 19 contrôles sur 19 : enregistrement, rechargement, retrait, valeur falsifiée refusée, ancienne fiche, éditeur, mobile, avis, statistiques. **Non essayé** : la fusion de comptes et une vraie connexion PSC.
+- Défaut plus ancien corrigé au passage : sur mobile et tablette, « + Ajouter un mode d'exercice secondaire » dépassait de son cadre ; il passe à la ligne (vérifié de 320 à 1280 px).
+- Vérif : `tsc`, `npm run build` (fiches `●`, profil `○`), types identiques à ceux générés depuis la base. Build local avec relais (aucune écriture dans la vraie base), Chrome, 33 contrôles sur 33 : enregistrement, rechargement, retrait, valeur falsifiée refusée, ancienne fiche, éditeur, mobile, avis, statistiques. **Non essayé** : la fusion de comptes et une vraie connexion PSC.
 
 ---
 
