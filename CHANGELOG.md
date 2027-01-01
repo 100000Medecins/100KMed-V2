@@ -5,7 +5,7 @@
 
 ---
 
-## [2027-01-01] — Profil : champ « Lieu d'exercice », facultatif, affiché à côté des avis (sur dev)
+## [2027-01-01] — Profil : champ « Lieu d'exercice », facultatif, affiché à côté des avis (en production)
 
 Suite du signalement « Bénévole » : un médecin en MSP n'avait aucun moyen de l'indiquer. L'ancien site rangeait ce lieu dans `mode_exercice` (SOLO, GROUPE, MSP, CENTRE), écrasé par « Libéral » ou « Salarié » à la première reconnexion Pro Santé Connect.
 
@@ -14,6 +14,7 @@ Suite du signalement « Bénévole » : un médecin en MSP n'avait aucun moyen d
 - **Avis** ([ConfrereTestimonials](src/components/solutions/detail/ConfrereTestimonials.tsx)) : « Libéral · MSP · Médecin généraliste ». Les anciens codes ne sont plus traités comme des modes d'exercice (`modeExerciceReel`) : à l'ouverture du profil, le médecin choisit un vrai mode.
 - [Statistiques](src/app/admin/statistiques/page.tsx) : répartition par lieu ; les anciens codes comptent comme mode « Non renseigné ». [Fusion de comptes](src/lib/actions/merge.ts) : lieu repris du compte supprimé si l'autre n'en a pas.
 - Défaut plus ancien corrigé au passage : sur mobile et tablette, « + Ajouter un mode d'exercice secondaire » dépassait de son cadre ; il passe à la ligne (vérifié de 320 à 1280 px).
+- **Mise en production** (feu vert de David) : fusion `dev` → `main` sans copie de travail (`35faba1`, arbre identique à `dev`), Vercel « Production » `success`.
 - Vérif : `tsc`, `npm run build` (fiches `●`, profil `○`), types identiques à ceux générés depuis la base. Build local avec relais (aucune écriture dans la vraie base), Chrome, 33 contrôles sur 33 : enregistrement, rechargement, retrait, valeur falsifiée refusée, ancienne fiche, éditeur, mobile, avis, statistiques. **Non essayé** : la fusion de comptes et une vraie connexion PSC.
 
 ---
