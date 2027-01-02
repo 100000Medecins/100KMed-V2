@@ -72,7 +72,7 @@ Le composant attend `initialContent` (pas `value`) et `onChange`. Toujours utili
 - **Page d'accueil** : remplacer la section "Les enjeux de l'e-santé" par les 3 derniers articles de blog
 - **Études cliniques / Questionnaires** : contenu à compléter dans "Mes notifications" (en attente d'info partenaire)
 - **Nettoyage schéma Supabase** : supprimer les colonnes résiduelles de la migration Firebase
-- **PSC production** : migration vers l'environnement ANS production (actuellement sur BAS/test)
+- ~~**PSC production** : migration vers l'environnement ANS production~~ ✅ Fait : en production depuis le 2026-05-25 (`dev` aussi, par un relais)
 
 ### Rôles utilisateur
 | Rôle | Accès |
